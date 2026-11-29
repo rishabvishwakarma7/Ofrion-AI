@@ -5,6 +5,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const app = createApiApp();
 
-export default function handler(req: IncomingMessage, res: ServerResponse) {
-  return app(req as any, res as any);
+export default function handler(req: IncomingMessage, res: ServerResponse): void {
+  (app as unknown as (req: IncomingMessage, res: ServerResponse) => void)(req, res);
 }

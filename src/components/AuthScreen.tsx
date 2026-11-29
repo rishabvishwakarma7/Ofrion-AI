@@ -185,6 +185,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={tab === 'signin'}
+                    aria-controls="auth-panel-signin"
+                    id="auth-tab-signin"
                     onClick={() => {
                       setTab('signin');
                       setError(null);
@@ -201,6 +203,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={tab === 'register'}
+                    aria-controls="auth-panel-register"
+                    id="auth-tab-register"
                     onClick={() => {
                       setTab('register');
                       setError(null);
@@ -230,7 +234,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               )}
 
               {tab === 'signin' ? (
-                <form onSubmit={handleSignInSubmit} className="space-y-4">
+                <form id="auth-panel-signin" role="tabpanel" aria-labelledby="auth-tab-signin" onSubmit={handleSignInSubmit} className="space-y-4">
                   <div>
                     <label htmlFor="auth-login-email" className="block text-xs font-medium text-slate-700">
                       Email Address
@@ -287,7 +291,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" onSubmit={handleRegisterSubmit} className="space-y-3.5">
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div>
                       <label htmlFor="auth-reg-name" className="block text-xs font-medium text-slate-700">
@@ -296,6 +300,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-name"
                         type="text"
+                        autoComplete="name"
                         required
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
@@ -310,6 +315,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-email"
                         type="email"
+                        autoComplete="email"
                         required
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
@@ -356,6 +362,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-password"
                         type={showRegPass ? 'text' : 'password'}
+                        autoComplete="new-password"
                         required
                         minLength={6}
                         value={regPassword}
