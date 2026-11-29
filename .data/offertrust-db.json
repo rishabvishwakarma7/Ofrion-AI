@@ -1,0 +1,1316 @@
+{
+  "users": [
+    {
+      "id": "user-aarav",
+      "name": "Aarav Mehta",
+      "email": "aarav.mehta@example.in",
+      "title": "Senior Frontend Engineer (Candidate)",
+      "avatarUrl": "/src/assets/images/avatar_candidate_aarav_1795928870988.jpg",
+      "roles": [
+        "candidate"
+      ],
+      "primaryRole": "candidate",
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwHN7aTCrbt8WK8XbwVdffAnF+z2Q\nZZMQz4r98ZuqHpCwdHcpmYH+N2J6O4h9gUcm5Jb8kK0qC2IGycg973hQYg==\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "id": "user-priya",
+      "name": "Priya Nair",
+      "email": "priya.nair@acmefintech.in",
+      "title": "Head of Talent Acquisition · Acme FinTech",
+      "avatarUrl": "/src/assets/images/avatar_hr_priya_1795928869800.jpg",
+      "roles": [
+        "hr"
+      ],
+      "primaryRole": "hr",
+      "organizationId": "org-acme",
+      "isAuthorizedIssuer": true
+    },
+    {
+      "id": "user-vikram",
+      "name": "Vikram Rao",
+      "email": "vikram.rao@razoredgelabs.in",
+      "title": "Talent Lead (Verifier HR) · RazorEdge Labs",
+      "avatarUrl": "/src/assets/images/avatar_exec_vikram_1795928869314.jpg",
+      "roles": [
+        "hr"
+      ],
+      "primaryRole": "hr",
+      "organizationId": "org-razoredge",
+      "isAuthorizedIssuer": true
+    },
+    {
+      "id": "user-rohan",
+      "name": "Rohan Deshmukh",
+      "email": "rohan.deshmukh@acmefintech.in",
+      "title": "VP People & Compliance · Acme FinTech",
+      "avatarUrl": "/src/assets/images/avatar_exec_vikram_1795928869314.jpg",
+      "roles": [
+        "company_admin",
+        "hr"
+      ],
+      "primaryRole": "company_admin",
+      "organizationId": "org-acme",
+      "isAuthorizedIssuer": true
+    },
+    {
+      "id": "user-ananya",
+      "name": "Ananya Iyer",
+      "email": "ananya.iyer@offertrust.in",
+      "title": "Trust & Governance Director · OFRION",
+      "avatarUrl": "/src/assets/images/avatar_hr_priya_1795928869800.jpg",
+      "roles": [
+        "platform_admin"
+      ],
+      "primaryRole": "platform_admin"
+    }
+  ],
+  "organizations": [
+    {
+      "id": "org-acme",
+      "name": "Acme FinTech India Pvt. Ltd.",
+      "domain": "acmefintech.in",
+      "website": "https://acmefintech.in",
+      "city": "Bengaluru, Karnataka",
+      "registrationId": "CIN-U72900KA2021PTC148201",
+      "authorizedRepName": "Rohan Deshmukh",
+      "authorizedRepEmail": "rohan.deshmukh@acmefintech.in",
+      "status": "verified",
+      "evidenceSummary": "MCA Certificate of Incorporation, GSTIN verified, domain DNS TXT record validated.",
+      "reviewReason": "Approved after corporate registry and signatory verification.",
+      "createdAt": "2026-09-14T09:00:00.000Z"
+    },
+    {
+      "id": "org-razoredge",
+      "name": "RazorEdge Labs Pvt. Ltd.",
+      "domain": "razoredgelabs.in",
+      "website": "https://razoredgelabs.in",
+      "city": "Hyderabad, Telangana",
+      "registrationId": "CIN-U72200TG2022PTC160912",
+      "authorizedRepName": "Vikram Rao",
+      "authorizedRepEmail": "vikram.rao@razoredgelabs.in",
+      "status": "verified",
+      "evidenceSummary": "MCA Certificate of Incorporation and authorized signatory board resolution verified.",
+      "reviewReason": "Approved for OfferProof verification network.",
+      "createdAt": "2026-10-02T11:30:00.000Z"
+    },
+    {
+      "id": "org-kaveri",
+      "name": "Kaveri Cloud Mobility Pvt. Ltd.",
+      "domain": "kavericloud.in",
+      "website": "https://kavericloud.in",
+      "city": "Pune, Maharashtra",
+      "registrationId": "CIN-U72900PN2024PTC229018",
+      "authorizedRepName": "Meera Kulkarni",
+      "authorizedRepEmail": "meera@kavericloud.in",
+      "status": "pending",
+      "evidenceSummary": "Submitted MCA Incorporation PDF and GST certificate; awaiting Platform Admin sign-off.",
+      "createdAt": "2026-11-26T14:20:00.000Z"
+    }
+  ],
+  "issuerAuthorizations": [
+    {
+      "id": "auth-priya",
+      "organizationId": "org-acme",
+      "userId": "user-priya",
+      "issuerName": "Priya Nair",
+      "issuerEmail": "priya.nair@acmefintech.in",
+      "roleTitle": "Head of Talent Acquisition",
+      "keyId": "key-acme-p256-1795932007238",
+      "status": "active",
+      "authorizedAt": "2026-09-16T08:00:00.000Z"
+    },
+    {
+      "id": "auth-rohan",
+      "organizationId": "org-acme",
+      "userId": "user-rohan",
+      "issuerName": "Rohan Deshmukh",
+      "issuerEmail": "rohan.deshmukh@acmefintech.in",
+      "roleTitle": "VP People & Compliance",
+      "keyId": "key-acme-p256-1795932007238",
+      "status": "active",
+      "authorizedAt": "2026-09-15T10:00:00.000Z"
+    },
+    {
+      "id": "auth-vikram",
+      "organizationId": "org-razoredge",
+      "userId": "user-vikram",
+      "issuerName": "Vikram Rao",
+      "issuerEmail": "vikram.rao@razoredgelabs.in",
+      "roleTitle": "Talent Lead",
+      "keyId": "key-razor-p256-2026-01",
+      "status": "active",
+      "authorizedAt": "2026-10-04T09:30:00.000Z"
+    }
+  ],
+  "publicSigningKeys": [
+    {
+      "keyId": "key-acme-p256-1795932007238",
+      "organizationId": "org-acme",
+      "algorithm": "ECDSA-P256-SHA256",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoo7WBDHNO3GG1vzNQFD2oamaxwTo\n5ZXac1FxSmWRzkSdf7uOqzhyoGTNH2YacqF57eaUZyglDIzkYBO9uHoTfQ==\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "80067b8485d3bccc",
+      "status": "active",
+      "createdAt": "2026-11-29T06:00:07.238Z"
+    },
+    {
+      "keyId": "key-acme-p256-2026-01",
+      "organizationId": "org-acme",
+      "algorithm": "ECDSA-P256-SHA256",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECAoJ6LgGbD0SQ8Hxl90smBXnG5ec\nuiPIBvqmEL44EVvtLqSqiXYp0HEGfgC+ceWWLy7QREzKXTxfe4K882sN3Q==\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "b043e7aec0b8df7c",
+      "status": "rotated",
+      "createdAt": "2026-09-15T10:00:00.000Z"
+    },
+    {
+      "keyId": "key-razor-p256-2026-01",
+      "organizationId": "org-razoredge",
+      "algorithm": "ECDSA-P256-SHA256",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6w3emInrm5SFz6SKAHW9B7Gx3O/W\nMehchKlKAiww3Nf4oDmy855KPAy3rOgMFjt+mO94gFOtsOD2LKMrHzbcpA==\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "cea717619aafb433",
+      "status": "active",
+      "createdAt": "2026-10-03T10:00:00.000Z"
+    }
+  ],
+  "resumes": [
+    {
+      "id": "res-aarav-v1",
+      "candidateId": "user-aarav",
+      "label": "Frontend Systems v2 (Primary)",
+      "templateId": "modern-minimal",
+      "targetRole": "Senior Frontend Engineer",
+      "updatedAt": "2026-11-29T05:23:22.706Z",
+      "data": {
+        "fullName": "Aarav Mehta",
+        "email": "aarav.mehta@example.in",
+        "phone": "+91 98765 43210",
+        "location": "Bengaluru, India",
+        "headline": "Senior Frontend Engineer · React, TypeScript & Design Systems",
+        "summary": "Senior Frontend & Systems Engineer crafting accessible TypeScript fintech applications.",
+        "skills": [
+          "React",
+          "TypeScript",
+          "Next.js",
+          "Tailwind CSS",
+          "Node.js",
+          "REST APIs",
+          "Playwright",
+          "Web Crypto API",
+          "Git",
+          "CI/CD"
+        ],
+        "experience": [
+          {
+            "id": "exp-1",
+            "company": "PayPulse Systems Pvt. Ltd.",
+            "role": "Frontend Engineer II",
+            "duration": "Jul 2023 – Present",
+            "location": "Bengaluru",
+            "bullets": [
+              "Architected checkout and UPI mandate flows in React and TypeScript, reducing bundle latency by 38% across 1.2M monthly active users.",
+              "Led accessibility audit (WCAG AA) and automated end-to-end Playwright test suites across 24 core merchant journeys."
+            ]
+          },
+          {
+            "id": "exp-2",
+            "company": "ZetaBridge Software",
+            "role": "Software Engineer",
+            "duration": "Jun 2022 – Jun 2023",
+            "location": "Bengaluru",
+            "bullets": [
+              "Built real-time reconciliation tables with tabular numeric alignment handling 50,000+ daily settlement rows.",
+              "Partnered with backend Node.js teams to standardize JSON schema validation and error telemetry."
+            ]
+          }
+        ],
+        "internships": [
+          {
+            "id": "int-1",
+            "company": "FinStack Labs",
+            "role": "Frontend Engineering Intern",
+            "duration": "Jan 2022 – May 2022",
+            "location": "Remote",
+            "bullets": [
+              "Implemented interactive invoice preview and PDF export templates using clean print CSS."
+            ]
+          }
+        ],
+        "education": [
+          {
+            "id": "edu-1",
+            "institution": "National Institute of Technology Karnataka, Surathkal",
+            "degree": "B.Tech in Computer Science & Engineering",
+            "year": "2018 – 2022",
+            "score": "8.92 CGPA"
+          }
+        ],
+        "projects": [
+          {
+            "id": "proj-1",
+            "name": "VeriLedger Client",
+            "techStack": "TypeScript, Web Crypto, React",
+            "summary": "Browser-side ECDSA P-256 signature verification playground for inspecting selective disclosure payloads."
+          }
+        ],
+        "certifications": [
+          "AWS Certified Cloud Practitioner",
+          "Google Web Accessibility Specialist"
+        ],
+        "achievements": [
+          "Finalist, Smart India Hackathon FinTech Track (2021)"
+        ]
+      }
+    },
+    {
+      "id": "res-aarav-v0",
+      "candidateId": "user-aarav",
+      "label": "Full-Stack Generalist v1",
+      "templateId": "classic-executive",
+      "targetRole": "Full-Stack Product Engineer",
+      "updatedAt": "2026-11-10T10:15:00.000Z",
+      "data": {
+        "fullName": "Aarav Mehta",
+        "email": "aarav.mehta@example.in",
+        "phone": "+91 98765 43210",
+        "location": "Bengaluru, India",
+        "headline": "Full-Stack Engineer · React, Node.js & PostgreSQL",
+        "summary": "Product-focused software engineer experienced across React UI architecture and Node.js API design.",
+        "skills": [
+          "React",
+          "TypeScript",
+          "Node.js",
+          "Express",
+          "PostgreSQL",
+          "Docker",
+          "REST"
+        ],
+        "experience": [
+          {
+            "id": "exp-1b",
+            "company": "PayPulse Systems Pvt. Ltd.",
+            "role": "Frontend Engineer II",
+            "duration": "Jul 2023 – Present",
+            "location": "Bengaluru",
+            "bullets": [
+              "Maintained merchant dashboard and onboarding APIs in TypeScript and Node.js."
+            ]
+          }
+        ],
+        "internships": [],
+        "education": [
+          {
+            "id": "edu-1b",
+            "institution": "National Institute of Technology Karnataka, Surathkal",
+            "degree": "B.Tech in Computer Science & Engineering",
+            "year": "2018 – 2022",
+            "score": "8.92 CGPA"
+          }
+        ],
+        "projects": [],
+        "certifications": [],
+        "achievements": []
+      }
+    }
+  ],
+  "atsReports": [
+    {
+      "id": "ats-1795929666901",
+      "candidateId": "user-aarav",
+      "resumeVersionId": "res-aarav-v1",
+      "resumeLabel": "Frontend Systems v2 (Primary)",
+      "targetJobTitle": "Senior Frontend Engineer",
+      "compatibilityScore": 88,
+      "methodologyNote": "Transparent weighted rubric: Required Skills (40 pts) + Preferred Skills (15 pts) + Experience & Quantified Evidence (20 pts) + Section Completeness (15 pts) + ATS Hygiene (10 pts). This diagnostic guide does not represent a proprietary third-party ATS score or guarantee shortlisting.",
+      "breakdown": {
+        "requiredSkillsScore": 32,
+        "preferredSkillsScore": 15,
+        "experienceRelevanceScore": 16,
+        "completenessScore": 15,
+        "formattingScore": 10
+      },
+      "matchedKeywords": [
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "REST APIs",
+        "Playwright",
+        "Node.js",
+        "Web Crypto API"
+      ],
+      "missingRequiredSkills": [
+        "Web Performance"
+      ],
+      "missingPreferredSkills": [],
+      "evidenceSnippets": [
+        "Frontend Engineer II @ PayPulse Systems Pvt. Ltd.: \"Architected checkout and UPI mandate flows in React and TypeScript, reducing bundle latency by 38% across 1.2M monthly active users.\"",
+        "Project VeriLedger Client (TypeScript, Web Crypto, React): \"Browser-side ECDSA P-256 signature verification playground for inspecting selective disclosure payloads.\""
+      ],
+      "formattingIssues": [],
+      "recommendations": [
+        {
+          "title": "Address 1 missing required keyword(s)",
+          "reason": "Job description expects Web Performance. Add these only if you have authentic experience or projects demonstrating them.",
+          "priority": "High"
+        },
+        {
+          "title": "Quantify impact in experience bullets",
+          "reason": "Only 1 bullet(s) contain measurable metrics. Supply real numbers (latency, throughput, users served) to improve recruiter clarity.",
+          "priority": "High"
+        }
+      ],
+      "createdAt": "2026-11-29T05:21:06.901Z",
+      "aiInsights": "Gemini narrative unavailable ({\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}); showing transparent deterministic breakdown above."
+    }
+  ],
+  "interviewSessions": [
+    {
+      "id": "intv-seed-1",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "mode": "candidate_practice",
+      "jobId": "job-acme-sfe",
+      "jobTitle": "Senior Frontend Engineer",
+      "interviewType": "Technical",
+      "difficulty": "Senior",
+      "recordingConsentGiven": true,
+      "status": "completed",
+      "createdAt": "2026-11-21T14:00:00.000Z",
+      "turns": [
+        {
+          "questionId": "q-1",
+          "question": "How do you eliminate layout shift and main-thread jank in high-frequency fintech tables?",
+          "category": "Technical",
+          "candidateAnswer": "I enforce tabular-nums for numeric columns, virtualize rows above 200 entries, memoize row renderers, and move heavy CSV/diff computations off the main thread or server-side.",
+          "scores": {
+            "technicalCorrectness": 9,
+            "conceptualUnderstanding": 9,
+            "problemSolving": 8,
+            "relevance": 9,
+            "communicationClarity": 9,
+            "completeness": 8
+          },
+          "overallTurnScore": 87,
+          "evidenceFeedback": "Directly addressed numeric alignment (tabular-nums), list virtualization, and main-thread offloading.",
+          "suggestedImprovement": "Mention React concurrent transitions (useTransition) for filter input responsiveness and Web Worker batching metrics."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "job-acme-sfe",
+      "organizationId": "org-acme",
+      "organizationName": "Acme FinTech India Pvt. Ltd.",
+      "title": "Senior Frontend Engineer",
+      "department": "Core Payments UI",
+      "location": "Bengaluru (Hybrid)",
+      "employmentType": "Full-time",
+      "experienceMinYears": 3,
+      "compensationRangeLabel": "₹20L – ₹26L CTC",
+      "requiredSkills": [
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "REST APIs",
+        "Web Performance"
+      ],
+      "preferredSkills": [
+        "Playwright",
+        "Node.js",
+        "Web Crypto API"
+      ],
+      "description": "Build mission-critical merchant payment consoles and verifiable onboarding workflows. Strong React, TypeScript, Tailwind CSS, REST APIs, and Web Performance mastery required. Playwright testing and Node.js familiarity preferred.",
+      "status": "published",
+      "createdAt": "2026-11-05T09:00:00.000Z"
+    },
+    {
+      "id": "job-razoredge-fs",
+      "organizationId": "org-razoredge",
+      "organizationName": "RazorEdge Labs Pvt. Ltd.",
+      "title": "Staff Product Engineer (Trust & Identity)",
+      "department": "Platform Trust",
+      "location": "Hyderabad / Remote",
+      "employmentType": "Full-time",
+      "experienceMinYears": 4,
+      "compensationRangeLabel": "₹24L – ₹32L CTC",
+      "requiredSkills": [
+        "TypeScript",
+        "React",
+        "Node.js",
+        "PostgreSQL",
+        "Security"
+      ],
+      "preferredSkills": [
+        "Cryptography",
+        "Docker",
+        "CI/CD"
+      ],
+      "description": "Design identity verification consoles, cryptographic credential wallets, and resilient API gateways using TypeScript, React, Node.js, PostgreSQL, and application security best practices.",
+      "status": "published",
+      "createdAt": "2026-11-18T11:00:00.000Z"
+    },
+    {
+      "id": "job-acme-intern",
+      "organizationId": "org-acme",
+      "organizationName": "Acme FinTech India Pvt. Ltd.",
+      "title": "Product Engineering Intern (2027 Batch)",
+      "department": "Platform Engineering",
+      "location": "Bengaluru (On-site)",
+      "employmentType": "Internship",
+      "experienceMinYears": 0,
+      "compensationRangeLabel": "₹60,000 / month Stipend",
+      "requiredSkills": [
+        "JavaScript",
+        "React",
+        "Git",
+        "REST"
+      ],
+      "preferredSkills": [
+        "TypeScript",
+        "Node.js"
+      ],
+      "description": "6-month campus engineering internship working alongside senior payments engineers on developer tools and internal audit portals.",
+      "status": "published",
+      "createdAt": "2026-11-20T08:00:00.000Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-1795929668010",
+      "jobId": "job-acme-intern",
+      "jobTitle": "Product Engineering Intern (2027 Batch)",
+      "organizationId": "org-acme",
+      "organizationName": "Acme FinTech India Pvt. Ltd.",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "candidateEmail": "aarav.mehta@example.in",
+      "resumeVersionId": "res-aarav-v1",
+      "resumeLabel": "Frontend Systems v2 (Primary)",
+      "stage": "Applied",
+      "atsMatchScore": 84,
+      "matchedSkills": [
+        "React",
+        "Git",
+        "REST",
+        "TypeScript",
+        "Node.js"
+      ],
+      "missingSkills": [
+        "JavaScript"
+      ],
+      "recruiterNotes": "",
+      "history": [
+        {
+          "stage": "Applied",
+          "actorName": "Aarav Mehta",
+          "note": "Applied using resume \"Frontend Systems v2 (Primary)\".",
+          "timestamp": "2026-11-29T05:21:08.010Z"
+        }
+      ],
+      "createdAt": "2026-11-29T05:21:08.010Z"
+    },
+    {
+      "id": "app-1",
+      "jobId": "job-acme-sfe",
+      "jobTitle": "Senior Frontend Engineer",
+      "organizationId": "org-acme",
+      "organizationName": "Acme FinTech India Pvt. Ltd.",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "candidateEmail": "aarav.mehta@example.in",
+      "resumeVersionId": "res-aarav-v1",
+      "resumeLabel": "Frontend Systems v2 (Primary)",
+      "stage": "Selected",
+      "atsMatchScore": 88,
+      "matchedSkills": [
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "REST APIs",
+        "Playwright",
+        "Node.js"
+      ],
+      "missingSkills": [
+        "Web Performance"
+      ],
+      "recruiterNotes": "Strong system architecture round and accessible UI portfolio. Approved for offer issuance.",
+      "history": [
+        {
+          "stage": "Applied",
+          "actorName": "Aarav Mehta",
+          "note": "Submitted Frontend Systems v2.",
+          "timestamp": "2026-11-06T10:00:00.000Z"
+        },
+        {
+          "stage": "Shortlisted",
+          "actorName": "Priya Nair",
+          "note": "ATS evidence & PayPulse experience verified.",
+          "timestamp": "2026-11-07T14:20:00.000Z"
+        },
+        {
+          "stage": "Interview scheduled",
+          "actorName": "Priya Nair",
+          "note": "Completed frontend architecture interview.",
+          "timestamp": "2026-11-08T11:00:00.000Z"
+        },
+        {
+          "stage": "Selected",
+          "actorName": "Priya Nair",
+          "note": "Recommended for Senior Frontend Engineer offer.",
+          "timestamp": "2026-11-09T17:15:00.000Z"
+        }
+      ],
+      "createdAt": "2026-11-06T10:00:00.000Z"
+    },
+    {
+      "id": "app-2",
+      "jobId": "job-razoredge-fs",
+      "jobTitle": "Staff Product Engineer (Trust & Identity)",
+      "organizationId": "org-razoredge",
+      "organizationName": "RazorEdge Labs Pvt. Ltd.",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "candidateEmail": "aarav.mehta@example.in",
+      "resumeVersionId": "res-aarav-v1",
+      "resumeLabel": "Frontend Systems v2 (Primary)",
+      "stage": "Interview scheduled",
+      "atsMatchScore": 76,
+      "matchedSkills": [
+        "TypeScript",
+        "React",
+        "Node.js",
+        "CI/CD"
+      ],
+      "missingSkills": [
+        "PostgreSQL",
+        "Security"
+      ],
+      "recruiterNotes": "Strong frontend/crypto overlap. Requesting OfferProof verification of existing offer band.",
+      "history": [
+        {
+          "stage": "Applied",
+          "actorName": "Aarav Mehta",
+          "note": "Applied for Staff Product Engineer.",
+          "timestamp": "2026-11-22T09:10:00.000Z"
+        },
+        {
+          "stage": "Interview scheduled",
+          "actorName": "Vikram Rao",
+          "note": "Final round scheduled; awaiting OfferProof selective disclosure.",
+          "timestamp": "2026-11-25T15:00:00.000Z"
+        }
+      ],
+      "createdAt": "2026-11-22T09:10:00.000Z"
+    }
+  ],
+  "offers": [
+    {
+      "id": "offer-acme-4092",
+      "offerCode": "OFF-2026-ACME-4092",
+      "organizationId": "org-acme",
+      "organizationName": "Acme FinTech India Pvt. Ltd.",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "candidateEmail": "aarav.mehta@example.in",
+      "jobTitle": "Senior Frontend Engineer",
+      "department": "Core Payments UI",
+      "employmentType": "Full-time",
+      "totalCtcInr": 2200000,
+      "fixedSalaryInr": 1900000,
+      "variableSalaryInr": 200000,
+      "joiningBonusInr": 100000,
+      "compensationBand": "₹20L – ₹25L CTC Band",
+      "issueDate": "2026-11-10",
+      "joiningDate": "2027-01-15",
+      "validUntil": "2026-12-20",
+      "benefitsSummary": "Medical Cover ₹10L, Hybrid Stipend, ESOP Pool (Revised Grant)",
+      "lifecycleStatus": "Offered",
+      "integrityStatus": "Issuer-confirmed",
+      "issuerId": "user-priya",
+      "issuerName": "Priya Nair",
+      "keyId": "key-acme-p256-2026-01",
+      "currentVersion": 2,
+      "documentHashSha256": "93b7b840238ec7bd48ff6f3e00b768ebad41ced3be497bb4c90688366d7dc993",
+      "canonicalSummaryText": "Offer ID: OFF-2026-ACME-4092\nCompany: Acme FinTech India Pvt. Ltd.\nCandidate: Aarav Mehta\nRole: Senior Frontend Engineer\nOffer Date: 2026-11-10\nJoining Date: 2027-01-15\nTotal CTC: INR 22,00,000\nFixed Salary: INR 19,00,000\nVariable Salary: INR 2,00,000\nJoining Bonus: INR 1,00,000\nBenefits: Medical Cover ₹10L, Hybrid Stipend, ESOP Pool (Revised Grant)",
+      "versions": [
+        {
+          "version": 1,
+          "totalCtcInr": 2000000,
+          "fixedSalaryInr": 1750000,
+          "variableSalaryInr": 150000,
+          "joiningBonusInr": 100000,
+          "jobTitle": "Senior Frontend Engineer",
+          "joiningDate": "2027-01-15",
+          "benefitsSummary": "Medical Cover ₹10L, Hybrid Stipend, ESOP Pool",
+          "reason": "Initial signed employment offer issued after final panel approval.",
+          "issuerId": "user-priya",
+          "issuerName": "Priya Nair",
+          "keyId": "key-acme-p256-2026-01",
+          "documentHashSha256": "7c52204c557a08f935bc5627686f4234bd6c914aa689d22cc081aedd68ee0a4e",
+          "signatureBase64": "MEQCIBvHiMP3NMytZoBLsI+tw6Te4K9i+HxoLvxdTwEZUJVvAiBDj0qF9OslMkTlg7DA8pidXwr37mpxzUEobPxRaXF/jw==",
+          "timestamp": "2026-11-10T11:00:00.000Z"
+        },
+        {
+          "version": 2,
+          "totalCtcInr": 2200000,
+          "fixedSalaryInr": 1900000,
+          "variableSalaryInr": 200000,
+          "joiningBonusInr": 100000,
+          "jobTitle": "Senior Frontend Engineer",
+          "joiningDate": "2027-01-15",
+          "benefitsSummary": "Medical Cover ₹10L, Hybrid Stipend, ESOP Pool (Revised Grant)",
+          "reason": "Compensation band adjustment approved by VP People.",
+          "issuerId": "user-priya",
+          "issuerName": "Priya Nair",
+          "keyId": "key-acme-p256-2026-01",
+          "documentHashSha256": "93b7b840238ec7bd48ff6f3e00b768ebad41ced3be497bb4c90688366d7dc993",
+          "signatureBase64": "MEYCIQCpE1dUySmieTL6DQqkD2sKveZm2vGFhvc6RJsQ1bPBJAIhALm4GK1KMTLHFlMBP4l6z1Ueb/aLgi7gnfjufs4G1Fld",
+          "timestamp": "2026-11-14T15:30:00.000Z"
+        }
+      ]
+    }
+  ],
+  "integrityCases": [
+    {
+      "id": "oic-1795929703108",
+      "submittedByUserId": "user-priya",
+      "submittedByName": "Priya Nair",
+      "organizationId": "org-acme",
+      "matchedOfferId": "offer-acme-4092",
+      "matchedOfferCode": "OFF-2026-ACME-4092",
+      "fileName": "acme-offer-ctc-modified.pdf",
+      "fileSizeBytes": 353,
+      "uploadedSha256": "6888094945222103eb1846c14a54f53b0b0dd718c520dd9acf2c2c63b657c6a0",
+      "authoritativeSha256": "93b7b840238ec7bd48ff6f3e00b768ebad41ced3be497bb4c90688366d7dc993",
+      "hashMatched": false,
+      "duplicateDetected": true,
+      "duplicateCaseIds": [
+        "oic-1795929668827"
+      ],
+      "extractedFields": {
+        "companyName": "Acme FinTech India Pvt. Ltd.",
+        "candidateName": "Aarav Mehta",
+        "jobTitle": "Senior Frontend Engineer",
+        "offerCode": "OFF-2026-ACME-4092",
+        "offerDate": "2026-11-10",
+        "joiningDate": "2027-01-15",
+        "totalCtcInr": 2850000,
+        "fixedSalaryInr": 2550000,
+        "variableSalaryInr": 200000,
+        "joiningBonusInr": 100000,
+        "benefits": "Medical Cover ₹10L, Hybrid Stipend, ESOP Pool (Revised Grant)",
+        "extractionConfidence": 0.91,
+        "extractionSource": "structured-parser"
+      },
+      "fieldDiffs": [
+        {
+          "field": "companyName",
+          "label": "Issuing Organization",
+          "submittedValue": "Acme FinTech India Pvt. Ltd.",
+          "authoritativeValue": "Acme FinTech India Pvt. Ltd.",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "candidateName",
+          "label": "Candidate Name",
+          "submittedValue": "Aarav Mehta",
+          "authoritativeValue": "Aarav Mehta",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "jobTitle",
+          "label": "Job Title",
+          "submittedValue": "Senior Frontend Engineer",
+          "authoritativeValue": "Senior Frontend Engineer",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "totalCtcInr",
+          "label": "Total Annual CTC",
+          "submittedValue": "₹28,50,000",
+          "authoritativeValue": "₹22,00,000",
+          "severity": "critical_mismatch",
+          "explanation": "Variance of +₹6,50,000 relative to issuer record."
+        },
+        {
+          "field": "fixedSalaryInr",
+          "label": "Fixed Compensation",
+          "submittedValue": "₹25,50,000",
+          "authoritativeValue": "₹19,00,000",
+          "severity": "critical_mismatch",
+          "explanation": "Variance of +₹6,50,000 relative to issuer record."
+        },
+        {
+          "field": "variableSalaryInr",
+          "label": "Variable Pay",
+          "submittedValue": "₹2,00,000",
+          "authoritativeValue": "₹2,00,000",
+          "severity": "match",
+          "explanation": "Exact INR amount matches signed issuer ledger."
+        },
+        {
+          "field": "joiningDate",
+          "label": "Joining Date",
+          "submittedValue": "2027-01-15",
+          "authoritativeValue": "2027-01-15",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        }
+      ],
+      "anomalyIndicators": [
+        "SHA-256 byte fingerprint differs from the authoritative issuer-signed offer document. (Note: re-exporting a PDF can alter hashes without tampering; inspect field comparisons below.)",
+        "2 substantive field discrepancy(s) found vs. issuer record (Total Annual CTC, Fixed Compensation).",
+        "Duplicate or cross-submission signal detected across 1 prior verification case(s)."
+      ],
+      "recommendedOutcome": "Manual review",
+      "createdAt": "2026-11-29T05:21:43.108Z"
+    },
+    {
+      "id": "oic-1795929668827",
+      "submittedByUserId": "user-priya",
+      "submittedByName": "Priya Nair",
+      "organizationId": "org-acme",
+      "matchedOfferId": "offer-acme-4092",
+      "matchedOfferCode": "OFF-2026-ACME-4092",
+      "fileName": "acme-offer-ctc-modified.pdf",
+      "fileSizeBytes": 353,
+      "uploadedSha256": "6888094945222103eb1846c14a54f53b0b0dd718c520dd9acf2c2c63b657c6a0",
+      "authoritativeSha256": "93b7b840238ec7bd48ff6f3e00b768ebad41ced3be497bb4c90688366d7dc993",
+      "hashMatched": false,
+      "duplicateDetected": false,
+      "duplicateCaseIds": [],
+      "extractedFields": {
+        "companyName": "Acme FinTech India Pvt. Ltd.",
+        "candidateName": "Aarav Mehta",
+        "jobTitle": "Senior Frontend Engineer",
+        "offerCode": "OFF-2026-ACME-4092",
+        "offerDate": "2026-11-10",
+        "joiningDate": "2027-01-15",
+        "totalCtcInr": 2850000,
+        "fixedSalaryInr": 2550000,
+        "variableSalaryInr": 200000,
+        "joiningBonusInr": 100000,
+        "benefits": "Medical Cover ₹10L, Hybrid Stipend, ESOP Pool (Revised Grant)",
+        "extractionConfidence": 0.91,
+        "extractionSource": "structured-parser"
+      },
+      "fieldDiffs": [
+        {
+          "field": "companyName",
+          "label": "Issuing Organization",
+          "submittedValue": "Acme FinTech India Pvt. Ltd.",
+          "authoritativeValue": "Acme FinTech India Pvt. Ltd.",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "candidateName",
+          "label": "Candidate Name",
+          "submittedValue": "Aarav Mehta",
+          "authoritativeValue": "Aarav Mehta",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "jobTitle",
+          "label": "Job Title",
+          "submittedValue": "Senior Frontend Engineer",
+          "authoritativeValue": "Senior Frontend Engineer",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        },
+        {
+          "field": "totalCtcInr",
+          "label": "Total Annual CTC",
+          "submittedValue": "₹28,50,000",
+          "authoritativeValue": "₹22,00,000",
+          "severity": "critical_mismatch",
+          "explanation": "Variance of +₹6,50,000 relative to issuer record."
+        },
+        {
+          "field": "fixedSalaryInr",
+          "label": "Fixed Compensation",
+          "submittedValue": "₹25,50,000",
+          "authoritativeValue": "₹19,00,000",
+          "severity": "critical_mismatch",
+          "explanation": "Variance of +₹6,50,000 relative to issuer record."
+        },
+        {
+          "field": "variableSalaryInr",
+          "label": "Variable Pay",
+          "submittedValue": "₹2,00,000",
+          "authoritativeValue": "₹2,00,000",
+          "severity": "match",
+          "explanation": "Exact INR amount matches signed issuer ledger."
+        },
+        {
+          "field": "joiningDate",
+          "label": "Joining Date",
+          "submittedValue": "2027-01-15",
+          "authoritativeValue": "2027-01-15",
+          "severity": "match",
+          "explanation": "Matches authoritative issuer record."
+        }
+      ],
+      "anomalyIndicators": [
+        "SHA-256 byte fingerprint differs from the authoritative issuer-signed offer document. (Note: re-exporting a PDF can alter hashes without tampering; inspect field comparisons below.)",
+        "2 substantive field discrepancy(s) found vs. issuer record (Total Annual CTC, Fixed Compensation)."
+      ],
+      "recommendedOutcome": "Manual review",
+      "createdAt": "2026-11-29T05:21:08.828Z"
+    }
+  ],
+  "credentials": [
+    {
+      "id": "cred-acme-4092",
+      "credentialUrn": "urn:offertrust:vc:OFF-2026-ACME-4092:cred-acme-4092",
+      "offerId": "offer-acme-4092",
+      "offerCode": "OFF-2026-ACME-4092",
+      "issuerOrgId": "org-acme",
+      "issuerName": "Acme FinTech India Pvt. Ltd.",
+      "issuerKeyId": "key-acme-p256-2026-01",
+      "holderUserId": "user-aarav",
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwHN7aTCrbt8WK8XbwVdffAnF+z2Q\nZZMQz4r98ZuqHpCwdHcpmYH+N2J6O4h9gUcm5Jb8kK0qC2IGycg973hQYg==\n-----END PUBLIC KEY-----\n",
+      "status": "Active",
+      "issuedAt": "2026-11-14T15:35:00.000Z",
+      "expiresAt": "2027-05-14T15:35:00.000Z",
+      "claims": {
+        "offerExists": true,
+        "offerStatus": "Offered (Verified Active)",
+        "issuerName": "Acme FinTech India Pvt. Ltd.",
+        "jobTitle": "Senior Frontend Engineer",
+        "issueDate": "2026-11-10",
+        "compensationBand": "₹20L – ₹25L CTC Band",
+        "exactCompensation": "₹22,00,000 CTC (Fixed ₹19,00,000 + Variable ₹2,00,000 + Joining Bonus ₹1,00,000)"
+      },
+      "claimDigests": {
+        "offerExists": "7d2a339a986261b49cfc9c17e62b9428545b581410bab45d515a4c5dc80e52d9",
+        "offerStatus": "96b5c8e04f436398536a5568e16701daa48ac90238a69372651fe3396b6d9e3f",
+        "issuerName": "17ac0f378f800347b24e2d34b5dad7895b6f245b292353011d75302970b2bc13",
+        "jobTitle": "e8f21980afea1672a1c83aa960a22425c2c9b614844aeda5f003fe7ab8af0524",
+        "issueDate": "344fa54e1c4ac1e314c5f497600a23f6ae92bc534dc57a7380537ca9cc6fe99b",
+        "compensationBand": "c497f89082bdcc72b27956820d30ae2ac8df75853cc2b2e4d4238ae76f3bcf48",
+        "exactCompensation": "311ee94dccdbbfbab3604d3990aa9cea745e8bbc1e9a9cf3571a2e5061e79f6c"
+      },
+      "disclosures": {
+        "offerExists": {
+          "salt": "e66a65e3ca07294bfbb46668",
+          "key": "offerExists",
+          "value": true
+        },
+        "offerStatus": {
+          "salt": "5c887a6b2f2b8c1d045266b8",
+          "key": "offerStatus",
+          "value": "Offered (Verified Active)"
+        },
+        "issuerName": {
+          "salt": "bd8a07716f6798a6a7264b14",
+          "key": "issuerName",
+          "value": "Acme FinTech India Pvt. Ltd."
+        },
+        "jobTitle": {
+          "salt": "dfe0fc773911f1d94a2c6451",
+          "key": "jobTitle",
+          "value": "Senior Frontend Engineer"
+        },
+        "issueDate": {
+          "salt": "b3706193f4108e71fb9adeb7",
+          "key": "issueDate",
+          "value": "2026-11-10"
+        },
+        "compensationBand": {
+          "salt": "4e4ad0625b7e768838f5b278",
+          "key": "compensationBand",
+          "value": "₹20L – ₹25L CTC Band"
+        },
+        "exactCompensation": {
+          "salt": "17e9442579091da702f2034a",
+          "key": "exactCompensation",
+          "value": "₹22,00,000 CTC (Fixed ₹19,00,000 + Variable ₹2,00,000 + Joining Bonus ₹1,00,000)"
+        }
+      },
+      "issuerSignatureBase64": "MEUCIAw2jdkH3IPhFmwcR0tegHRppORoGIPrdcsaicnIh0JWAiEA9qCDe3o1utzXkcR6MNQsoBBwWJbPqspOYfmeiVzLQfo=",
+      "payloadDigestHex": "f60edeff5245ec5b44f814c99aeba0e90ddf484f9793b3f758b68d1cba89967d"
+    }
+  ],
+  "proofRequests": [
+    {
+      "id": "preq-razor-1",
+      "verifierOrgId": "org-razoredge",
+      "verifierOrgName": "RazorEdge Labs Pvt. Ltd.",
+      "verifierUserId": "user-vikram",
+      "verifierUserName": "Vikram Rao",
+      "candidateId": "user-aarav",
+      "candidateName": "Aarav Mehta",
+      "purpose": "Confirm active competing offer and compensation band for Staff Product Engineer compensation calibration.",
+      "requestedClaims": [
+        "offerExists",
+        "offerStatus",
+        "issuerName",
+        "jobTitle",
+        "compensationBand"
+      ],
+      "challenge": "razor-chal-20261128-9a4f",
+      "expiresAt": "2027-01-15T00:00:00.000Z",
+      "status": "verified",
+      "createdAt": "2026-11-27T10:20:00.000Z",
+      "presentationId": "pres-1795929804287"
+    }
+  ],
+  "proofPresentations": [
+    {
+      "id": "pres-1795929804287",
+      "requestId": "preq-razor-1",
+      "credentialId": "cred-acme-4092",
+      "offerCode": "OFF-2026-ACME-4092",
+      "holderUserId": "user-aarav",
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwHN7aTCrbt8WK8XbwVdffAnF+z2Q\nZZMQz4r98ZuqHpCwdHcpmYH+N2J6O4h9gUcm5Jb8kK0qC2IGycg973hQYg==\n-----END PUBLIC KEY-----\n",
+      "verifierOrgId": "org-razoredge",
+      "verifierOrgName": "RazorEdge Labs Pvt. Ltd.",
+      "challenge": "razor-chal-20261128-9a4f",
+      "disclosedKeys": [
+        "offerExists",
+        "offerStatus",
+        "issuerName",
+        "jobTitle",
+        "compensationBand"
+      ],
+      "disclosures": {
+        "offerExists": {
+          "salt": "e66a65e3ca07294bfbb46668",
+          "key": "offerExists",
+          "value": true
+        },
+        "offerStatus": {
+          "salt": "5c887a6b2f2b8c1d045266b8",
+          "key": "offerStatus",
+          "value": "Offered (Verified Active)"
+        },
+        "issuerName": {
+          "salt": "bd8a07716f6798a6a7264b14",
+          "key": "issuerName",
+          "value": "Acme FinTech India Pvt. Ltd."
+        },
+        "jobTitle": {
+          "salt": "dfe0fc773911f1d94a2c6451",
+          "key": "jobTitle",
+          "value": "Senior Frontend Engineer"
+        },
+        "compensationBand": {
+          "salt": "4e4ad0625b7e768838f5b278",
+          "key": "compensationBand",
+          "value": "₹20L – ₹25L CTC Band"
+        }
+      },
+      "hiddenClaimKeys": [
+        "issueDate",
+        "exactCompensation"
+      ],
+      "holderBindingSignatureBase64": "MEYCIQCVDAr+f6a1vK2p2KX9zCpvM0VWt6ouICRmGwhbVtnd/QIhAO0xuKL6Sc4sn7l+77U/DwiRW+EBOtmkNew+RupV5HuX",
+      "createdAt": "2026-11-29T05:23:24.287Z",
+      "expiresAt": "2026-11-30T05:23:24.287Z",
+      "revoked": false,
+      "verificationResult": {
+        "valid": true,
+        "checkedAt": "2026-11-29T05:23:25.188Z",
+        "checks": {
+          "issuerSignatureValid": true,
+          "issuerKeyActive": true,
+          "claimDigestsValid": true,
+          "holderBindingValid": true,
+          "challengeAndAudienceValid": true,
+          "notExpired": true,
+          "credentialStatusActive": true
+        },
+        "summary": "All cryptographic issuer, selective-disclosure, and holder-binding checks passed."
+      }
+    },
+    {
+      "id": "pres-1795929704008",
+      "requestId": "preq-razor-1",
+      "credentialId": "cred-acme-4092",
+      "offerCode": "OFF-2026-ACME-4092",
+      "holderUserId": "user-aarav",
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwHN7aTCrbt8WK8XbwVdffAnF+z2Q\nZZMQz4r98ZuqHpCwdHcpmYH+N2J6O4h9gUcm5Jb8kK0qC2IGycg973hQYg==\n-----END PUBLIC KEY-----\n",
+      "verifierOrgId": "org-razoredge",
+      "verifierOrgName": "RazorEdge Labs Pvt. Ltd.",
+      "challenge": "razor-chal-20261128-9a4f",
+      "disclosedKeys": [
+        "offerExists",
+        "offerStatus",
+        "issuerName",
+        "jobTitle",
+        "compensationBand"
+      ],
+      "disclosures": {
+        "offerExists": {
+          "salt": "e66a65e3ca07294bfbb46668",
+          "key": "offerExists",
+          "value": true
+        },
+        "offerStatus": {
+          "salt": "5c887a6b2f2b8c1d045266b8",
+          "key": "offerStatus",
+          "value": "Offered (Verified Active)"
+        },
+        "issuerName": {
+          "salt": "bd8a07716f6798a6a7264b14",
+          "key": "issuerName",
+          "value": "Acme FinTech India Pvt. Ltd."
+        },
+        "jobTitle": {
+          "salt": "dfe0fc773911f1d94a2c6451",
+          "key": "jobTitle",
+          "value": "Senior Frontend Engineer"
+        },
+        "compensationBand": {
+          "salt": "4e4ad0625b7e768838f5b278",
+          "key": "compensationBand",
+          "value": "₹20L – ₹25L CTC Band"
+        }
+      },
+      "hiddenClaimKeys": [
+        "issueDate",
+        "exactCompensation"
+      ],
+      "holderBindingSignatureBase64": "MEQCIHRJWWyOKTJ6O5v4EpfX7mwhlzTpeqUu97X+/OEgUO4KAiBtb4dyw3DgWLTuTLHby9dM7rpfXRl4RTIEtUXbKlQBLg==",
+      "createdAt": "2026-11-29T05:21:44.008Z",
+      "expiresAt": "2026-11-30T05:21:44.008Z",
+      "revoked": false,
+      "verificationResult": {
+        "valid": true,
+        "checkedAt": "2026-11-29T05:21:44.989Z",
+        "checks": {
+          "issuerSignatureValid": true,
+          "issuerKeyActive": true,
+          "claimDigestsValid": true,
+          "holderBindingValid": true,
+          "challengeAndAudienceValid": true,
+          "notExpired": true,
+          "credentialStatusActive": true
+        },
+        "summary": "All cryptographic issuer, selective-disclosure, and holder-binding checks passed."
+      }
+    }
+  ],
+  "fraudReports": [
+    {
+      "id": "fr-1795932688966",
+      "reporterId": "user-aarav",
+      "reporterName": "Aarav Mehta",
+      "targetType": "offer_document",
+      "targetId": "ref-1795932688966",
+      "targetLabel": "FakeTechSpoof.pdf",
+      "reasonSummary": "Forged signatory & asks for security fee",
+      "evidenceDetails": "Submitted via OFRION Portal.",
+      "status": "submitted",
+      "investigationNotes": [
+        "2026-11-29: Report logged by Aarav Mehta. Pending human investigation."
+      ],
+      "createdAt": "2026-11-29T06:11:28.966Z"
+    },
+    {
+      "id": "fr-2026-01",
+      "reporterId": "user-vikram",
+      "reporterName": "Vikram Rao (RazorEdge Labs)",
+      "targetType": "offer_document",
+      "targetId": "ext-offer-horizon-8821",
+      "targetLabel": "Unverified Offer Letter · HorizonPay Tech",
+      "relatedOfferCode": "OFF-2026-HRZN-8821",
+      "reasonSummary": "Submitted PDF contained inconsistent salary table fonts and mismatched corporate CIN.",
+      "evidenceDetails": "Candidate withdrew application during manual review; PDF metadata showed consumer editor modification 40 days after claimed issue date.",
+      "status": "under_investigation",
+      "assignedReviewerName": "Ananya Iyer",
+      "investigationNotes": [
+        "2026-11-25: Requested corporate confirmation from HorizonPay domain contact; awaiting signed attestation.",
+        "2026-11-26: Reminder: Anomaly indicators do not establish fraud without issuer confirmation."
+      ],
+      "createdAt": "2026-11-25T12:10:00.000Z"
+    }
+  ],
+  "blacklistRecords": [
+    {
+      "id": "bl-2026-01",
+      "entityType": "organization",
+      "entityId": "org-fake-apex",
+      "entityName": "Apex Credential Services (Unverified Shell)",
+      "fraudReportId": "fr-2026-00",
+      "authorizedByAdminName": "Ananya Iyer",
+      "evidenceSummary": "Confirmed forged MCA registration number and unauthorized issuance of spoofed internship offers.",
+      "decisionExplanation": "Restricted following dual-reviewer verification and MCA registry mismatch check.",
+      "status": "active_restriction",
+      "appeals": [
+        {
+          "id": "app-bl-1",
+          "appellantName": "Apex Operations Desk",
+          "explanation": "Submitting updated MCA incorporation amendment under parent entity name.",
+          "supportingEvidence": "Attached corporate registrar filing reference #MCA-2026-9910.",
+          "status": "pending_review",
+          "submittedAt": "2026-11-27T09:00:00.000Z"
+        }
+      ],
+      "createdAt": "2026-11-19T16:00:00.000Z",
+      "nextReviewDate": "2027-02-19"
+    }
+  ],
+  "auditEvents": [
+    {
+      "id": "aud-1795932688966-lt1p",
+      "actorId": "user-aarav",
+      "actorName": "Aarav Mehta",
+      "actorRole": "candidate",
+      "action": "FRAUD_REPORT_SUBMITTED",
+      "resourceType": "fraud_report",
+      "resourceId": "fr-1795932688966",
+      "detail": "Submitted report on \"FakeTechSpoof.pdf\": Forged signatory & asks for security fee",
+      "timestamp": "2026-11-29T06:11:28.966Z"
+    },
+    {
+      "id": "aud-1795932007238-i1vm",
+      "actorId": "user-rohan",
+      "actorName": "Rohan Deshmukh",
+      "actorRole": "company_admin",
+      "action": "SIGNING_KEY_ROTATED",
+      "resourceType": "signing_key",
+      "resourceId": "key-acme-p256-1795932007238",
+      "detail": "Rotated ECDSA P-256 signing key to key-acme-p256-1795932007238 (fingerprint 80067b8485d3bccc). Private key retained strictly in server KMS vault.",
+      "timestamp": "2026-11-29T06:00:07.238Z"
+    },
+    {
+      "id": "aud-1795929805188-voqa",
+      "actorId": "user-vikram",
+      "actorName": "Vikram Rao",
+      "actorRole": "hr",
+      "action": "OFFERPROOF_VERIFIED",
+      "resourceType": "presentation",
+      "resourceId": "pres-1795929804287",
+      "detail": "Verification outcome: VALID — All cryptographic issuer, selective-disclosure, and holder-binding checks passed.",
+      "timestamp": "2026-11-29T05:23:25.188Z"
+    },
+    {
+      "id": "aud-1795929804288-li4o",
+      "actorId": "user-aarav",
+      "actorName": "Aarav Mehta",
+      "actorRole": "candidate",
+      "action": "OFFERPROOF_PRESENTATION_GENERATED",
+      "resourceType": "presentation",
+      "resourceId": "pres-1795929804287",
+      "detail": "Generated selective disclosure for RazorEdge Labs Pvt. Ltd.. Disclosed: [offerExists, offerStatus, issuerName, jobTitle, compensationBand]. Hidden: [issueDate, exactCompensation].",
+      "timestamp": "2026-11-29T05:23:24.288Z"
+    },
+    {
+      "id": "aud-1795929704990-zcjc",
+      "actorId": "user-vikram",
+      "actorName": "Vikram Rao",
+      "actorRole": "hr",
+      "action": "OFFERPROOF_VERIFIED",
+      "resourceType": "presentation",
+      "resourceId": "pres-1795929704008",
+      "detail": "Verification outcome: VALID — All cryptographic issuer, selective-disclosure, and holder-binding checks passed.",
+      "timestamp": "2026-11-29T05:21:44.990Z"
+    },
+    {
+      "id": "aud-1795929704009-42k6",
+      "actorId": "user-aarav",
+      "actorName": "Aarav Mehta",
+      "actorRole": "candidate",
+      "action": "OFFERPROOF_PRESENTATION_GENERATED",
+      "resourceType": "presentation",
+      "resourceId": "pres-1795929704008",
+      "detail": "Generated selective disclosure for RazorEdge Labs Pvt. Ltd.. Disclosed: [offerExists, offerStatus, issuerName, jobTitle, compensationBand]. Hidden: [issueDate, exactCompensation].",
+      "timestamp": "2026-11-29T05:21:44.009Z"
+    },
+    {
+      "id": "aud-1795929703108-6ckn",
+      "actorId": "user-priya",
+      "actorName": "Priya Nair",
+      "actorRole": "hr",
+      "action": "OFFERINTEGRITY_SCAN",
+      "resourceType": "integrity_case",
+      "resourceId": "oic-1795929703108",
+      "detail": "Scanned \"acme-offer-ctc-modified.pdf\" (Manual review). Hash matched: false.",
+      "timestamp": "2026-11-29T05:21:43.108Z"
+    },
+    {
+      "id": "aud-1795929668828-t5ig",
+      "actorId": "user-priya",
+      "actorName": "Priya Nair",
+      "actorRole": "hr",
+      "action": "OFFERINTEGRITY_SCAN",
+      "resourceType": "integrity_case",
+      "resourceId": "oic-1795929668827",
+      "detail": "Scanned \"acme-offer-ctc-modified.pdf\" (Manual review). Hash matched: false.",
+      "timestamp": "2026-11-29T05:21:08.828Z"
+    },
+    {
+      "id": "aud-1",
+      "actorId": "user-ananya",
+      "actorName": "Ananya Iyer",
+      "actorRole": "platform_admin",
+      "action": "ORGANIZATION_VERIFIED",
+      "resourceType": "organization",
+      "resourceId": "org-acme",
+      "detail": "Verified Acme FinTech India Pvt. Ltd. and registered ECDSA P-256 public key.",
+      "timestamp": "2026-09-15T10:05:00.000Z"
+    },
+    {
+      "id": "aud-2",
+      "actorId": "user-priya",
+      "actorName": "Priya Nair",
+      "actorRole": "hr",
+      "action": "OFFER_AMENDED_AND_SIGNED",
+      "resourceType": "offer",
+      "resourceId": "OFF-2026-ACME-4092",
+      "detail": "Issued signed Offer v2 (₹22,00,000 CTC) and minted OfferProof credential cred-acme-4092.",
+      "timestamp": "2026-11-14T15:35:00.000Z"
+    },
+    {
+      "id": "aud-3",
+      "actorId": "user-vikram",
+      "actorName": "Vikram Rao",
+      "actorRole": "hr",
+      "action": "OFFERPROOF_REQUEST_CREATED",
+      "resourceType": "proof_request",
+      "resourceId": "preq-razor-1",
+      "detail": "Requested selective-disclosure claims (excluding exact salary) with challenge razor-chal-20261128-9a4f.",
+      "timestamp": "2026-11-27T10:20:00.000Z"
+    }
+  ],
+  "ledgerBlocks": [
+    {
+      "blockIndex": 0,
+      "timestamp": "2026-09-15T10:05:00.000Z",
+      "eventType": "GENESIS",
+      "summary": "OFRION SHA-256 verification ledger anchored with Acme & RazorEdge public keys",
+      "actorName": "Ananya Iyer",
+      "resourceId": "ofrion-root",
+      "payloadHash": "d8a63f004a26b9c0209f87b09512a48fc1c2631d2943b7e5b681c5e4bbeb90a4",
+      "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "blockHash": "34540ebc4354d90b6e5df25885ff48490da483cc771df88a3070559656b39ea6"
+    },
+    {
+      "blockIndex": 1,
+      "timestamp": "2026-11-10T09:15:00.000Z",
+      "eventType": "OFFER_SIGNED",
+      "summary": "Signed offer OFF-2026-ACME-4092 v1 for Aarav Mehta (key-acme-p256-2026-01)",
+      "actorName": "Priya Nair",
+      "resourceId": "OFF-2026-ACME-4092",
+      "payloadHash": "f8c0591a9d999315ebeb5edb14c93c1072e306f13770140286fc8794cfd1117a",
+      "previousHash": "34540ebc4354d90b6e5df25885ff48490da483cc771df88a3070559656b39ea6",
+      "blockHash": "2091a5a1b6be6414f1391613845682eddc0377504b09c702ee8ebdd31dfbfb7b"
+    },
+    {
+      "blockIndex": 2,
+      "timestamp": "2026-11-14T15:35:00.000Z",
+      "eventType": "OFFER_AMENDED",
+      "summary": "Amended OFF-2026-ACME-4092 v1 -> v2 (₹22,00,000 CTC) & minted OfferProof credential",
+      "actorName": "Priya Nair",
+      "resourceId": "OFF-2026-ACME-4092",
+      "payloadHash": "99e935065ace057468eceb0b4a5a7e2769468924880b917d4941aa2dd9e09926",
+      "previousHash": "2091a5a1b6be6414f1391613845682eddc0377504b09c702ee8ebdd31dfbfb7b",
+      "blockHash": "8c2e5c4c7a7f337fb8a2d2a4482e2e5dd37071bd694a3bdbdaa1b9065190cb3c"
+    }
+  ]
+}
