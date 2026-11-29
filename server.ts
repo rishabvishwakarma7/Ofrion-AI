@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
+
 import { runDeterministicAtsAnalysis } from './src/lib/atsEngine';
 import {
   appendLedgerBlock,
@@ -4517,6 +4517,7 @@ async function startServer() {
   // ==========================================
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
