@@ -1,0 +1,20 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Runtime data — contains private signing keys and live session data; never commit
+.data/
+
+# AI Studio artefacts
+.aistudio/
+
+# OS / editor
+Thumbs.db
+*.swp
+*.swo
+.vscode/

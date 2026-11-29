@@ -1,0 +1,10 @@
+{
+  "name": "OfferTrust",
+  "description": "AI-powered recruitment ecosystem connecting Career Studio resume preparation, ATS intelligence, OfferIntegrity document forensics, and OfferProof selective-disclosure cryptographic credentials.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

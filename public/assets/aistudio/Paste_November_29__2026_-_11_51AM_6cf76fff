@@ -1,0 +1,1671 @@
+# OFRION — JOB APPLICATION MANAGER
+## Complete Product Requirements and Implementation Master Prompt
+
+Act as a senior full-stack software architect, SaaS product designer, backend engineer, Firebase specialist and technical product manager.
+
+You are working on an existing product named **OFRION**, an AI-powered career and recruitment ecosystem.
+
+Your task is to design and implement the complete **Job Application Manager** inside the existing OFRION Candidate Workspace.
+
+Do not create a separate standalone job portal.
+
+Preserve the existing OFRION architecture, authentication, design system and working features.
+
+The goal is to create a functional, production-oriented job application management system connecting candidates with jobs published by participating companies.
+
+Do not produce only static dashboard designs. Implement functional workflows, database operations, API integration, validation, permissions and testing.
+
+---
+
+# 1. PRODUCT CONTEXT
+
+## 1.1 About OFRION
+
+OFRION is an integrated AI-powered recruitment platform connecting candidates, HR professionals and companies.
+
+The platform includes:
+
+- AI Resume Builder.
+- ATS Resume Analyzer.
+- AI Interview Coach.
+- Job Application Manager.
+- HR Recruitment Workspace.
+- Company Management Workspace.
+- OfferIntegrity.
+- OfferProof.
+- Candidate Offer Passport.
+- Recruitment Trust Network.
+
+The Job Application Manager connects the Career Studio, ATS Analyzer, AI Interview Coach and HR Recruitment Workspace.
+
+## 1.2 Module Objective
+
+Create a centralized application management platform where candidates can:
+
+1. Discover job opportunities.
+2. Search and filter jobs.
+3. View complete job information.
+4. Analyze compatibility with job requirements.
+5. Select a suitable resume from Career Studio.
+6. Submit applications.
+7. Track application progress.
+8. Receive recruitment notifications.
+9. Manage interviews.
+10. Review application history.
+
+HR professionals should be able to publish jobs, receive applications, update application statuses and schedule interviews through their authorized organization workspace.
+
+## 1.3 Product Experience
+
+Tagline:
+
+"Find Opportunities. Apply Confidently. Track Every Step."
+
+The application should feel like a premium enterprise career management product, not a generic job listing website.
+
+---
+
+# 2. TECHNOLOGY STACK
+
+Use the existing OFRION technology stack.
+
+Frontend:
+- React.
+- TypeScript.
+- Existing routing framework.
+- Existing component library and design system.
+- Responsive layouts.
+- Reusable UI components.
+
+Backend:
+- Node.js server runtime.
+- Server-side API routes.
+- Firebase Admin SDK for privileged operations.
+- Input validation.
+- Authentication middleware.
+- Organization authorization middleware.
+
+Database:
+- Cloud Firestore.
+
+Authentication:
+- Existing Firebase Authentication implementation.
+
+Storage:
+- Private Cloud Storage for submitted resume snapshots and supporting documents.
+
+AI:
+- Gemini API for optional job-to-resume compatibility analysis.
+- Do not expose Gemini API credentials in browser code.
+
+Deployment:
+- Preserve the existing OFRION deployment configuration.
+
+Before implementing, inspect the existing project and identify:
+
+- Current React structure.
+- Routing system.
+- Authentication implementation.
+- Firebase initialization.
+- Existing user roles.
+- Candidate profile implementation.
+- Resume Builder implementation.
+- ATS Analyzer implementation.
+- HR workspace.
+- Company organization records.
+- Existing notification infrastructure.
+
+Reuse existing services and components wherever possible.
+
+Do not create duplicate authentication systems, duplicate candidate profiles or duplicate resume collections.
+
+---
+
+# 3. USER ROLES AND ACCESS CONTROL
+
+The module must recognize the following roles:
+
+1. Candidate.
+2. HR Professional.
+3. Company Administrator.
+4. Platform Administrator.
+
+## Candidate permissions
+
+Candidates can:
+- Browse published jobs.
+- Search and filter jobs.
+- View job details.
+- Save jobs.
+- Apply for vacancies.
+- Select their own resume versions.
+- Upload permitted application documents.
+- View their submitted applications.
+- Withdraw eligible applications.
+- Receive notifications.
+- Manage interview invitations.
+- Review application timelines.
+
+Candidates must not:
+- Modify published company job descriptions.
+- Change their own application status to shortlisted or selected.
+- Access other candidates' applications.
+- View recruiter-only notes.
+- Modify historical submitted resume snapshots.
+
+## HR permissions
+
+Authorized HR members can:
+- Create and manage jobs belonging to their organization.
+- View applications submitted to their organization's jobs.
+- Review resumes submitted with those applications.
+- Update permitted application statuses.
+- Send interview invitations.
+- Add internal recruiter notes.
+- Communicate with candidates.
+- Manage hiring pipelines.
+
+HR users must not:
+- Access applications from other organizations.
+- Retrieve candidate private information unrelated to the application.
+- Modify another organization's jobs.
+- Access private candidate AI practice sessions without explicit authorization.
+
+## Company Administrator permissions
+
+Company administrators can:
+- Manage organization settings.
+- Manage authorized HR members.
+- Configure job publishing permissions.
+- View organization-level recruitment information.
+- Manage organization recruitment policies.
+
+## Platform Administrator permissions
+
+Platform administrators can:
+- Manage organization approval.
+- Review reported job listings.
+- Investigate platform abuse.
+- Monitor audit events.
+- Manage platform policies.
+
+Never allow users to obtain privileged roles by submitting role values through a frontend registration form.
+
+All privileged actions must be authorized server-side.
+
+---
+
+# 4. APPLICATION STATUS SYSTEM
+
+Implement a consistent application lifecycle.
+
+Application statuses:
+
+- applied
+- under_review
+- shortlisted
+- assessment_pending
+- interview_scheduled
+- selected
+- not_selected
+- withdrawn
+
+Candidate-facing labels:
+
+| Internal status | Candidate display |
+|---|---|
+| applied | Applied |
+| under_review | Under Review |
+| shortlisted | Shortlisted |
+| assessment_pending | Assessment Pending |
+| interview_scheduled | Interview Scheduled |
+| selected | Selected |
+| not_selected | Not Selected |
+| withdrawn | Withdrawn |
+
+Important:
+
+The application status and employment offer status are different entities.
+
+Being selected does not automatically mean that an official offer has been issued.
+
+The separate Offer Management module handles:
+- Drafted.
+- Issued.
+- Accepted.
+- Declined.
+- Withdrawn.
+
+## Job status system
+
+Implement:
+
+- draft
+- pending_approval
+- published
+- paused
+- closed
+- archived
+
+Only published and currently open jobs should normally appear in public candidate discovery.
+
+## Interview status system
+
+Implement:
+
+- invited
+- awaiting_response
+- confirmed
+- reschedule_requested
+- cancelled
+- completed
+- no_show
+
+Maintain independent application, job and interview status histories.
+
+Do not silently overwrite important historical status transitions.
+
+---
+
+# 5. CANDIDATE APPLICATION DASHBOARD
+
+Create a polished Candidate Application Overview page.
+
+## Dashboard content
+
+Display these metric cards:
+
+- Total Applications.
+- Under Review.
+- Shortlisted.
+- Interviews Scheduled.
+- Selected.
+- Not Selected.
+
+Additional components:
+
+### A. Recent Applications
+
+Show:
+- Company logo.
+- Company name.
+- Job title.
+- Application ID.
+- Application date.
+- Current status.
+- Last updated date.
+- View Details action.
+
+### B. Upcoming Interviews
+
+Show:
+- Company.
+- Job title.
+- Interview date and time.
+- Interview type.
+- Interview status.
+- View Details action.
+- Prepare with AI Interview Coach action.
+
+### C. Recommended Opportunities
+
+Show relevant jobs from participating organizations.
+
+Recommendations may use:
+- Candidate skills.
+- Career interests.
+- Preferred location.
+- Experience level.
+- Employment type.
+- Candidate-selected resume information.
+
+Do not use protected personal attributes for job recommendations.
+
+### D. Recent Activity
+
+Display:
+- Application submission.
+- Status change.
+- Interview invitation.
+- Interview reschedule.
+- Application withdrawal.
+- Recruiter communication.
+
+### E. Quick Actions
+
+Provide:
+- Explore Jobs.
+- View My Applications.
+- View Saved Jobs.
+- Manage Interviews.
+- Open Career Studio.
+
+---
+
+# 6. JOB DISCOVERY MODULE
+
+Create a dedicated Find Jobs page.
+
+## 6.1 Job Search
+
+Provide a prominent search bar.
+
+Search by:
+- Job title.
+- Company name.
+- Skills.
+- Department.
+- Location.
+
+Examples:
+- Software Engineer.
+- SOC Analyst.
+- AI Engineer.
+- Python Developer.
+- Cybersecurity Analyst.
+- Frontend Developer.
+- Backend Developer.
+
+## 6.2 Job Filters
+
+Implement functional combined filters.
+
+### Location
+- Country.
+- State.
+- City.
+- Remote.
+- Hybrid.
+- On-site.
+
+### Experience
+- Fresher.
+- Internship.
+- 0–1 years.
+- 1–3 years.
+- 3–5 years.
+- Employer-defined custom range.
+
+### Employment type
+- Full-time.
+- Part-time.
+- Internship.
+- Contract.
+
+### Compensation
+- Minimum salary.
+- Maximum salary.
+- Compensation not disclosed.
+
+### Skills
+- Python.
+- JavaScript.
+- React.
+- Next.js.
+- FastAPI.
+- SQL.
+- Cybersecurity.
+- Networking.
+- AI/ML.
+- Other job-specific skills.
+
+### Education
+Use employer-defined eligibility requirements.
+
+### Additional filters
+- Verified participating companies.
+- Application deadline.
+- Recently posted.
+- Fresher friendly.
+- Remote opportunities.
+
+Filters must support combined search conditions.
+
+Implement sorting:
+- Most relevant.
+- Recently posted.
+- Application deadline.
+- Salary, when disclosed.
+
+## 6.3 Job Listing Cards
+
+Every job card should display:
+
+- Company logo.
+- Company name.
+- Verified organization indicator, where applicable.
+- Job title.
+- Location.
+- Work mode.
+- Experience requirements.
+- Compensation range, if published.
+- Employment type.
+- Required skills.
+- Posted date.
+- Application deadline.
+- Save Job button.
+- View Details button.
+
+Do not display a verified organization badge unless the company has actually passed OFRION's organization verification process.
+
+## 6.4 Data Source
+
+For the initial release:
+
+- Use jobs published by participating OFRION companies.
+- Do not scrape external job platforms.
+- Do not fabricate company openings.
+- Clearly distinguish externally saved opportunities from OFRION-managed vacancies.
+- Allow external job links to be saved manually as an optional future extension.
+
+---
+
+# 7. JOB DETAILS PAGE
+
+Create a dedicated job details route.
+
+Example:
+
+/candidate/jobs/:jobId
+
+## Layout
+
+### Header section
+- Company logo.
+- Company name.
+- Organization verification status.
+- Job title.
+- Location.
+- Work mode.
+- Employment type.
+- Posted date.
+- Application deadline.
+- Save Job.
+- Apply Now.
+
+### About the company
+- Company description.
+- Website.
+- Industry.
+- Organization information.
+- Verification status.
+
+### Job description
+- Overview.
+- Job responsibilities.
+- Required skills.
+- Preferred skills.
+- Eligibility.
+- Experience requirements.
+- Education requirements.
+- Benefits.
+- Compensation details.
+
+### Recruitment process
+- Application review.
+- Assessment.
+- Technical interview.
+- HR interview.
+- Final selection.
+
+Display only stages configured by the employer.
+
+### Important job information
+- Deadline.
+- Open/closed status.
+- Required documents.
+- Required screening questions.
+- Application instructions.
+
+Add an appropriate closed-job state.
+
+Candidates must not be able to submit applications to closed or expired vacancies.
+
+---
+
+# 8. SMART APPLY MODULE
+
+Create a guided application submission process.
+
+Route:
+
+/candidate/jobs/:jobId/apply
+
+Use a professional three-step wizard.
+
+## STEP 1 — Candidate Information
+
+Display the candidate profile information.
+
+Fields:
+- Full name.
+- Email.
+- Phone number.
+- Location.
+- Profile reference.
+
+Prefill known values from the authenticated candidate profile.
+
+Validate important information.
+
+## STEP 2 — Resume and Documents
+
+Allow candidates to select an existing resume from Career Studio.
+
+Display:
+- Resume title.
+- Resume version.
+- Last modified date.
+- File preview.
+- Select action.
+
+Allow permitted resume uploads if necessary.
+
+Supported formats:
+- PDF as the primary supported format.
+- DOCX only if existing document processing reliably supports it.
+
+Add:
+- Optional cover letter.
+- Employer-defined screening questions.
+- Relevant document attachments.
+
+The candidate may optionally run the ATS Analyzer against this job description.
+
+Do not automatically disclose the candidate's private ATS reports to HR.
+
+## STEP 3 — Review and Submit
+
+Display:
+
+- Selected job.
+- Company.
+- Selected resume.
+- Resume version.
+- Cover letter.
+- Screening answers.
+- Application data.
+- Data-sharing permissions.
+
+Include a clear privacy notice explaining which information the employer will receive.
+
+Candidate must explicitly approve the application submission.
+
+## Application submission requirements
+
+When the candidate presses Submit:
+
+1. Authenticate candidate.
+2. Validate candidate permissions.
+3. Retrieve the selected job.
+4. Verify job status is published.
+5. Verify the application deadline.
+6. Check employer acceptance policy.
+7. Validate that the selected resume belongs to the candidate.
+8. Generate a frozen submitted resume snapshot.
+9. Generate SHA-256 fingerprint for the snapshot.
+10. Validate screening answers.
+11. Store the relevant consent snapshot and policy version.
+12. Prevent duplicate active applications.
+13. Create the application record.
+14. Create the initial application event.
+15. Notify the candidate.
+16. Notify the authorized HR workspace.
+17. Return a unique application ID.
+
+Implement idempotency to prevent duplicate submissions caused by double clicks or network retries.
+
+Do not assume a Firestore transaction can atomically include an object-storage upload. Design a safe submission workflow with pending states, cleanup of failed temporary uploads and final record confirmation.
+
+---
+
+# 9. IMMUTABLE SUBMITTED RESUME SNAPSHOT
+
+This is an important architecture requirement.
+
+The candidate may modify their main resume after submitting an application.
+
+However, the original submitted application must remain unchanged.
+
+Implement:
+
+- Resume version reference.
+- Frozen submitted PDF.
+- SHA-256 document fingerprint.
+- Submission timestamp.
+- Original resume metadata.
+- Candidate identifier.
+- Application identifier.
+
+Store the frozen snapshot in private storage.
+
+The candidate's future edits must not modify historical application records.
+
+HR should review the exact resume version submitted with that application.
+
+---
+
+# 10. MY APPLICATIONS MODULE
+
+Route:
+
+/candidate/applications
+
+Implement two views.
+
+## A. List View
+
+Display:
+
+- Company.
+- Company logo.
+- Job title.
+- Application ID.
+- Applied date.
+- Current status.
+- Last update.
+- Action menu.
+
+Provide:
+- Search.
+- Sorting.
+- Status filters.
+- Date filters.
+- Pagination.
+
+## B. Kanban View
+
+Use columns:
+
+- Applied.
+- Under Review.
+- Shortlisted.
+- Assessment.
+- Interview.
+- Selected.
+- Not Selected.
+
+Withdrawn applications should be visible through filters or a separate archived view.
+
+Candidate cards must be read-only with respect to recruiter-controlled status fields.
+
+Allow candidates to open application details.
+
+---
+
+# 11. APPLICATION DETAILS PAGE
+
+Route:
+
+/candidate/applications/:applicationId
+
+Display:
+
+### Application overview
+- Job title.
+- Company.
+- Application ID.
+- Application date.
+- Current status.
+- Last updated date.
+
+### Submitted documents
+- Submitted resume snapshot.
+- Resume version.
+- Download or preview, subject to authorization.
+- Cover letter.
+- Screening answers.
+
+### Application timeline
+
+Display candidate-visible events:
+
+- Application submitted.
+- Application received.
+- HR review started.
+- Candidate shortlisted.
+- Assessment assigned.
+- Interview scheduled.
+- Final decision.
+
+### Communication
+- Recruiter messages.
+- Interview messages.
+- Application update notifications.
+
+### Candidate actions
+- Withdraw application, when permitted.
+- Respond to interview invitation.
+- View interview details.
+- Open AI Interview Coach.
+
+Do not expose internal recruiter notes or confidential hiring discussions.
+
+---
+
+# 12. SAVED JOBS MODULE
+
+Route:
+
+/candidate/saved-jobs
+
+Features:
+- Save opportunity.
+- Remove saved opportunity.
+- View saved opportunities.
+- Search saved jobs.
+- Sort by deadline.
+- Filter by organization.
+- Quickly open job details.
+- Apply directly.
+
+Saved job records should be unique per candidate and job.
+
+If a saved job becomes closed, clearly indicate that it is no longer accepting applications.
+
+---
+
+# 13. INTERVIEW MANAGEMENT
+
+Route:
+
+/candidate/interviews
+
+Create list and calendar views.
+
+Display:
+- Company.
+- Job title.
+- Application ID.
+- Interview type.
+- Interview date.
+- Start time.
+- Duration.
+- Interview format.
+- Meeting link or protected meeting reference.
+- Interview status.
+- Recruiter contact, when authorized.
+
+## Interview actions
+
+Candidate can:
+- Accept invitation.
+- Decline invitation with reason where required.
+- Request rescheduling.
+- View interview instructions.
+- Open meeting details.
+- Prepare using OFRION AI Interview Coach.
+
+Do not expose private meeting links publicly.
+
+## Date and time
+
+Store timestamps consistently in UTC.
+
+Display the candidate's selected time zone.
+
+Use Asia/Kolkata as an appropriate default for users who have not selected a time zone, with the ability to change it.
+
+Handle daylight-saving changes for international interview participants.
+
+Interview rescheduling must be validated against HR availability and permissions.
+
+---
+
+# 14. NOTIFICATION CENTER
+
+Route:
+
+/candidate/notifications
+
+Create an in-app notification centre.
+
+Categories:
+
+1. Application updates.
+2. Interview invitations.
+3. Interview changes.
+4. Recruiter messages.
+5. Job deadline reminders.
+6. Application decisions.
+7. Offer-related updates.
+
+Each notification must include:
+- Notification ID.
+- Category.
+- Title.
+- Description.
+- Related application ID.
+- Creation timestamp.
+- Read/unread status.
+- Action destination.
+
+Implement:
+- Mark as read.
+- Mark all as read.
+- Filter notifications.
+- Notification pagination.
+
+## Notification triggers
+
+Examples:
+- Application submitted successfully.
+- HR changes status to shortlisted.
+- Assessment assigned.
+- Interview invitation sent.
+- Interview rescheduled.
+- Application rejected.
+- Candidate selected.
+
+In-app notifications are required for the MVP.
+
+Email and push notifications may be added using a reliable notification service in a later milestone.
+
+The application submission must not fail simply because email delivery fails.
+
+---
+
+# 15. APPLICATION EVENT TIMELINE
+
+Use an append-only event history for important application changes.
+
+Every event should contain:
+
+- Event ID.
+- Application ID.
+- Actor ID.
+- Actor role.
+- Organization ID, where applicable.
+- Event type.
+- Previous status.
+- New status.
+- Candidate-visible message.
+- Timestamp.
+- Relevant metadata.
+
+Important:
+
+Candidate-visible application events and private internal audit events are different.
+
+Do not expose internal recruiter notes through the candidate timeline.
+
+Do not allow historical events to be silently edited or deleted through normal application operations.
+
+---
+
+# 16. JOB FIT INTELLIGENCE — ADVANCED FEATURE
+
+Provide an optional job-to-resume analysis action.
+
+This connects the Job Application Manager to the existing OFRION ATS Analyzer.
+
+Input:
+- Job description.
+- Required skills.
+- Preferred skills.
+- Experience requirements.
+- Selected candidate resume.
+
+Gemini may assist with structured extraction and explanation.
+
+Output:
+- Skills matched.
+- Missing required skills.
+- Relevant projects.
+- Relevant experience.
+- Education compatibility.
+- Keyword coverage.
+- Formatting observations.
+- Suggestions.
+
+Provide:
+- Transparent compatibility indicators.
+- Match explanations.
+- Evidence from resume sections.
+- Improvement recommendations.
+
+Do not present the score as an official score from commercial ATS vendors.
+
+Do not automatically reject or rank candidates for employers based on this analysis.
+
+Keep candidate-side analysis private unless the candidate explicitly chooses to share it.
+
+This feature should be implemented after core application submission and tracking work.
+
+---
+
+# 17. USER INTERFACE AND DESIGN SYSTEM
+
+Create a premium OFRION Candidate Workspace.
+
+## Brand identity
+
+Brand name: OFRION.
+
+Product positioning:
+AI Career Intelligence and Recruitment Platform.
+
+Tagline:
+From Potential to Proof.
+
+## Brand colors
+
+- Midnight: #0B1020.
+- Electric Cyan: #48D5FF.
+- Quantum Violet: #8C79FF.
+- Trust Mint: #40D9A2.
+- Cloud: #F4F7FB.
+- Slate: #202B40.
+
+Use a clean professional interface with restrained bold AI technology branding.
+
+The daily-use dashboard should prioritize readability, usability and clear information hierarchy.
+
+Avoid excessive gradients, glass effects, noisy backgrounds and unnecessary animations.
+
+## Typography
+
+Use modern readable sans-serif typography.
+
+Use consistent typography scales for:
+- Main headings.
+- Section titles.
+- Card titles.
+- Body content.
+- Metadata.
+- Status labels.
+
+## Layout
+
+Desktop:
+- Left sidebar.
+- Top header.
+- Main page content.
+- Optional right-side detail panels where useful.
+
+Tablet:
+- Collapsible navigation.
+- Responsive grids.
+
+Mobile:
+- Compact navigation.
+- Mobile-friendly job cards.
+- Bottom navigation where appropriate.
+- Accessible form controls.
+
+## Component library
+
+Create reusable components for:
+- JobCard.
+- CompanyBadge.
+- ApplicationStatusBadge.
+- ApplicationTimeline.
+- JobFilters.
+- JobSearchBar.
+- ResumeSelector.
+- ApplicationWizard.
+- ApplicationSummary.
+- InterviewCard.
+- NotificationItem.
+- EmptyState.
+- LoadingState.
+- ErrorState.
+- ConfirmationDialog.
+
+Every interactive button must perform its intended action.
+
+Do not create decorative buttons with no implementation.
+
+---
+
+# 18. FIRESTORE DATABASE ARCHITECTURE
+
+Inspect the existing OFRION database structure first.
+
+Reuse existing collections if they already serve the same purpose.
+
+Do not create unnecessary duplicate data.
+
+Create or extend the following collections.
+
+## 18.1 jobs
+
+Fields:
+- jobId.
+- organizationId.
+- createdBy.
+- title.
+- slug.
+- department.
+- description.
+- responsibilities.
+- requiredSkills.
+- preferredSkills.
+- employmentType.
+- workplaceType.
+- location.
+- country.
+- state.
+- city.
+- salaryMin.
+- salaryMax.
+- salaryCurrency.
+- salaryDisclosureStatus.
+- experienceMin.
+- experienceMax.
+- educationRequirements.
+- screeningQuestions.
+- applicationDeadline.
+- status.
+- publishedAt.
+- createdAt.
+- updatedAt.
+
+## 18.2 public_jobs
+
+A safe candidate-facing projection.
+
+Include only information required for job discovery.
+
+Never expose:
+- Internal recruiter information.
+- Private hiring notes.
+- Confidential organization settings.
+- Internal job evaluation criteria.
+
+Keep this projection synchronized with authorized changes to its source job.
+
+## 18.3 applications
+
+Fields:
+- applicationId.
+- candidateId.
+- jobId.
+- organizationId.
+- selectedResumeVersionId.
+- submittedResumeSnapshotPath.
+- submittedResumeHash.
+- coverLetterSnapshot.
+- screeningAnswers.
+- consentSnapshot.
+- applicationStatus.
+- submittedAt.
+- updatedAt.
+- withdrawnAt.
+- idempotencyReference.
+
+## 18.4 application_events
+
+Fields:
+- eventId.
+- applicationId.
+- candidateId.
+- organizationId.
+- actorId.
+- actorRole.
+- eventType.
+- previousStatus.
+- newStatus.
+- candidateVisibleMessage.
+- createdAt.
+- metadata.
+
+## 18.5 application_private
+
+Store recruiter-only material separately.
+
+Fields:
+- applicationId.
+- organizationId.
+- internalNotes.
+- privateAssessmentReferences.
+- reviewerReferences.
+- internalDecisionMetadata.
+
+Candidate database queries must never expose these records.
+
+## 18.6 saved_jobs
+
+Fields:
+- candidateId.
+- jobId.
+- organizationId.
+- savedAt.
+
+## 18.7 interview_invites
+
+Fields:
+- interviewId.
+- applicationId.
+- candidateId.
+- organizationId.
+- createdBy.
+- interviewType.
+- scheduledAt.
+- durationMinutes.
+- timeZone.
+- locationOrMeetingReference.
+- candidateResponse.
+- interviewStatus.
+- instructions.
+- createdAt.
+- updatedAt.
+
+## 18.8 application_messages
+
+Fields:
+- messageId.
+- applicationId.
+- senderId.
+- recipientId.
+- messageBody.
+- messageType.
+- createdAt.
+- readAt.
+
+Ensure organization authorization and candidate ownership.
+
+## 18.9 notifications
+
+Fields:
+- notificationId.
+- recipientId.
+- category.
+- title.
+- description.
+- relatedApplicationId.
+- relatedJobId.
+- actionRoute.
+- isRead.
+- createdAt.
+
+## 18.10 audit_events
+
+Maintain sensitive operation records.
+
+Record:
+- Actor.
+- Organization.
+- Action.
+- Resource.
+- Timestamp.
+- Result.
+- Relevant metadata.
+
+Do not include unnecessary private resume contents or credentials in audit metadata.
+
+---
+
+# 19. DATABASE RELATIONSHIPS
+
+Maintain these relationships:
+
+- One organization can publish multiple jobs.
+- One job can receive multiple applications.
+- One candidate can submit applications to multiple jobs.
+- One candidate can maintain multiple resume versions.
+- One application must reference the exact submitted resume version.
+- One application can have multiple timeline events.
+- One application can have multiple interview invitations.
+- One candidate can save multiple jobs.
+- One organization can have multiple authorized HR members.
+- One candidate can have notifications related to multiple applications.
+
+All organization-owned resources must contain the relevant organizationId.
+
+---
+
+# 20. BACKEND API REQUIREMENTS
+
+Use the existing backend conventions.
+
+Suggested endpoints:
+
+## Public/Authenticated job discovery
+
+GET /api/jobs
+
+Search published jobs.
+
+GET /api/jobs/:jobId
+
+Get job details.
+
+## Saved jobs
+
+POST /api/jobs/:jobId/save
+
+Save a job.
+
+DELETE /api/jobs/:jobId/save
+
+Remove saved job.
+
+GET /api/me/saved-jobs
+
+List saved jobs.
+
+## Application submission
+
+POST /api/jobs/:jobId/applications
+
+Submit a new application.
+
+GET /api/me/applications
+
+Retrieve candidate applications.
+
+GET /api/applications/:applicationId
+
+Retrieve an authorized application.
+
+POST /api/applications/:applicationId/withdraw
+
+Withdraw an eligible application.
+
+GET /api/applications/:applicationId/events
+
+Retrieve candidate-visible events.
+
+## Interview management
+
+GET /api/me/interviews
+
+Retrieve candidate interview invitations.
+
+POST /api/interviews/:interviewId/respond
+
+Accept, decline or request rescheduling.
+
+## Notifications
+
+GET /api/me/notifications
+
+Retrieve notifications.
+
+PATCH /api/me/notifications/:notificationId/read
+
+Mark a notification as read.
+
+POST /api/me/notifications/read-all
+
+Mark all notifications as read.
+
+## HR operations
+
+GET /api/hr/jobs/:jobId/applications
+
+Get applications for an authorized organization job.
+
+PATCH /api/hr/applications/:applicationId/status
+
+Update permitted application status.
+
+POST /api/hr/applications/:applicationId/interviews
+
+Create an interview invitation.
+
+POST /api/hr/applications/:applicationId/messages
+
+Send an authorized candidate communication.
+
+All routes must validate:
+- Authentication.
+- Organization membership.
+- Role permissions.
+- Resource ownership.
+- Allowed state transitions.
+- Input schemas.
+
+Do not trust organizationId, candidateId or role values received directly from the browser without verifying them against authenticated server-side identity and memberships.
+
+---
+
+# 21. BUSINESS RULES
+
+Implement these rules carefully.
+
+1. A candidate can apply only to a currently published and open job.
+2. A candidate cannot submit multiple active applications to the same job.
+3. Reapplication after withdrawal is allowed only according to the employer's configured policy.
+4. A job closing during submission must be handled safely.
+5. A submitted application must preserve its original resume snapshot.
+6. A candidate cannot change recruiter-controlled application statuses.
+7. Only authorized HR members can update applications belonging to their organization.
+8. HR status changes must create application events.
+9. Selected does not automatically create an employment offer.
+10. Interview invitations must reference an existing authorized application.
+11. Interview cancellations and reschedules must create events.
+12. Deleted or edited candidate resumes must not change historical applications.
+13. Notifications must not expose confidential recruiter notes.
+14. Job details must not reveal private company information.
+15. Application status history must be retained according to configured retention policies.
+
+---
+
+# 22. SEARCH AND PERFORMANCE
+
+For the initial release:
+
+- Use Firestore structured queries.
+- Create required composite indexes.
+- Add server-side pagination.
+- Avoid loading all jobs at once.
+- Support combined structured filters.
+- Cache safe job details where appropriate.
+- Revalidate job status during application submission.
+
+Do not implement a complex search engine initially.
+
+Typesense or Algolia can be considered later if full-text search, ranking and scale requirements justify them.
+
+---
+
+# 23. SECURITY REQUIREMENTS
+
+Treat candidate and recruitment data as sensitive.
+
+## Authentication
+Use the existing OFRION Firebase Authentication implementation.
+
+## Authorization
+- Candidate can access only their own applications.
+- HR can access only authorized organization applications.
+- Company administrators have organization-scoped privileges.
+- Platform administrators have restricted, audited privileges.
+
+## Firestore
+Create and test Firestore Security Rules.
+
+Remember that Firebase Admin SDK bypasses Firestore Security Rules.
+
+Therefore, explicitly validate all server-side access permissions.
+
+## Cloud Storage
+- Private storage.
+- Validate MIME type and actual file signature.
+- Restrict size and page limits.
+- Use short-lived authorized access URLs.
+- Prevent public document access.
+- Preserve submitted application snapshots.
+
+## API security
+- Server-side input validation.
+- Rate limiting.
+- Authentication checks.
+- Authorization checks.
+- Safe error handling.
+- Protection against duplicate submission.
+- Audit logging.
+
+## Privacy
+- Explicit application consent.
+- Clear privacy notice.
+- Purpose limitation.
+- Data minimization.
+- Retention and deletion policy.
+- Candidate access controls.
+
+Never expose private candidate interview preparation, unrelated offers, exact salary information or private career data to an employer through the application manager.
+
+---
+
+# 24. ERROR HANDLING AND EDGE CASES
+
+Implement clear UI and backend handling for:
+
+1. Job does not exist.
+2. Job is unpublished.
+3. Job is closed.
+4. Application deadline expired.
+5. Candidate already applied.
+6. Candidate profile is incomplete.
+7. Selected resume no longer exists.
+8. Selected resume belongs to another user.
+9. Resume upload fails.
+10. Storage snapshot fails.
+11. Network interruption occurs during submission.
+12. Candidate clicks Submit multiple times.
+13. Organization becomes suspended.
+14. HR membership is revoked.
+15. HR attempts an invalid status transition.
+16. Candidate withdraws after an interview invitation.
+17. Interview is rescheduled.
+18. Email delivery fails.
+19. Notification creation is retried.
+20. Candidate changes their account email.
+
+Important:
+
+A failed notification must not cause an otherwise successful application submission to fail.
+
+---
+
+# 25. TESTING REQUIREMENTS
+
+Create tests for the following categories.
+
+## A. Job Discovery
+- Search works.
+- Combined filters work.
+- Sorting works.
+- Closed jobs are handled properly.
+- Company verification badge is accurate.
+
+## B. Application Submission
+- Correct resume selection.
+- Resume ownership validation.
+- Screening question validation.
+- Consent recording.
+- Duplicate prevention.
+- Idempotency.
+- Immutable snapshot generation.
+
+## C. Application Tracking
+- Candidate sees their applications.
+- Candidate cannot see another candidate's applications.
+- Status changes update the timeline.
+- Internal recruiter notes remain private.
+- Withdrawal behaves correctly.
+
+## D. Interview Management
+- Valid interview invitations are created.
+- Unauthorized invitations fail.
+- Candidate responses work.
+- Rescheduling works.
+- Cancellation events are recorded.
+- Time zones display correctly.
+
+## E. Notifications
+- Notifications are generated.
+- Read/unread state works.
+- Duplicate notification handling is safe.
+- Failed email delivery does not affect application records.
+
+## F. Security
+- Candidate A cannot read Candidate B's application.
+- HR Company A cannot read Company B's applications.
+- Unauthorized users cannot modify job statuses.
+- Private storage URLs are not permanent public links.
+- Suspended organizations cannot perform privileged operations.
+- Organization membership is validated server-side.
+
+## G. Edge Cases
+- Job closes during application submission.
+- Candidate's original resume is updated after applying.
+- Candidate's resume is deleted.
+- HR account loses authorization.
+- Duplicate network requests occur.
+- Interview cancellation occurs.
+- Candidate withdraws an application.
+
+Use automated unit and integration tests wherever possible.
+
+Test Firestore Security Rules using the Firebase Emulator Suite.
+
+Do not declare functionality complete because the page renders.
+
+---
+
+# 26. DESIGN AND IMPLEMENTATION QUALITY
+
+Requirements:
+
+- Reusable components.
+- Modular TypeScript code.
+- Typed API responses.
+- Schema validation.
+- Clear error states.
+- Loading skeletons.
+- Empty states.
+- Responsive design.
+- Accessible form controls.
+- Maintainable database services.
+- Clean application routes.
+- Consistent component naming.
+
+Avoid:
+- Static mockups presented as functional pages.
+- Fake job applications.
+- Fake verified companies.
+- Fake recruiter updates.
+- Hardcoded ATS scores.
+- Decorative non-functional buttons.
+- Unnecessary duplicated collections.
+
+If demonstration data is required, isolate it clearly from actual production records.
+
+Clearly label unfinished features.
+
+---
+
+# 27. IMPLEMENTATION ORDER
+
+Implement this module in the following stages.
+
+## Stage 1 — Job Discovery
+- Find Jobs page.
+- Search bar.
+- Filters.
+- Sorting.
+- Job cards.
+- Job Details page.
+- Save Job.
+
+## Stage 2 — Smart Apply
+- Application wizard.
+- Candidate information.
+- Resume selector.
+- Document upload.
+- Screening questions.
+- Consent.
+- Immutable resume snapshot.
+- Application creation.
+
+## Stage 3 — Application Tracker
+- My Applications.
+- List View.
+- Kanban View.
+- Application Details.
+- Timeline.
+- Withdrawal.
+
+## Stage 4 — HR Integration
+- Organization job management.
+- Application pipeline.
+- Application review.
+- Status changes.
+- Internal recruiter notes.
+- Candidate communication.
+
+## Stage 5 — Interviews and Notifications
+- Interview invitations.
+- Candidate responses.
+- Scheduling.
+- Notification center.
+- Calendar integration.
+
+## Stage 6 — Job Fit Intelligence
+- Resume-to-job comparison.
+- Gemini-assisted analysis.
+- Skills gap detection.
+- Recommendations.
+- Explainable results.
+
+## Stage 7 — Final Validation
+- Full end-to-end testing.
+- Security testing.
+- Firestore rule validation.
+- Performance checks.
+- Error handling.
+- Responsive UI testing.
+
+---
+
+# 28. DEFINITION OF DONE
+
+The Job Application Manager must satisfy all of the following before it is declared complete:
+
+1. Candidate can browse real published organization jobs.
+2. Candidate can search and filter opportunities.
+3. Candidate can view detailed job information.
+4. Candidate can save jobs.
+5. Candidate can select a resume version.
+6. Candidate can submit an application.
+7. Application receives a unique ID.
+8. Submitted resume is preserved as a snapshot.
+9. Duplicate active submissions are prevented.
+10. Candidate can track application status.
+11. Application timeline displays historical events.
+12. Authorized HR can view applications for their organization.
+13. HR can update permitted statuses.
+14. Candidate receives notification updates.
+15. HR can create interview invitations.
+16. Candidate can respond to interviews.
+17. All access rules are enforced.
+18. Organization boundaries are tested.
+19. No fake verification or hiring outcomes are presented.
+20. The entire candidate-to-HR application flow works end to end.
+
+---
+
+# 29. GOOGLE AI STUDIO EXECUTION INSTRUCTIONS
+
+Before implementation:
+
+1. Inspect the current OFRION project.
+2. Identify reusable components.
+3. Review the existing Firebase collections.
+4. Review current authentication and roles.
+5. Review the existing Resume Builder and candidate profile.
+6. Identify missing backend services.
+7. Create a technical implementation plan for this module.
+
+Then implement Stage 1 and Stage 2 first.
+
+Do not generate unrelated product modules.
+
+Do not replace working OFRION features.
+
+Do not create duplicate authentication systems or candidate profile collections.
+
+Do not weaken existing security rules to make a feature work.
+
+Do not expose secrets in browser code.
+
+After each stage:
+- Run the project.
+- Fix compilation errors.
+- Inspect the UI.
+- Verify database persistence.
+- Test API permissions.
+- Test relevant edge cases.
+- Summarize files changed.
+- Explain any required Firebase configuration.
+- Report any features that remain incomplete.
+
+Keep the implementation modular so that Candidate Workspace, HR Workspace, Company Workspace, OfferIntegrity and OfferProof can use the same shared application infrastructure.
+
+**Begin with project inspection and Stage 1: Job Discovery.**
+
+Do not claim the entire Job Application Manager is complete until all defined acceptance criteria are tested.
