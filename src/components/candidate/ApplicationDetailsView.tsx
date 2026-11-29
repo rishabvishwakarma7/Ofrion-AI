@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
+  CheckCircle2,
+  ClipboardCheck,
   Download,
   Eye,
   FileText,
@@ -9,8 +11,10 @@ import {
   MessageSquareCode,
   Send,
   ShieldCheck,
+  Star,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
+import { FEEDBACK_RATING_LABELS } from '../../lib/hrFeedback';
 import {
   canTransitionApplicationStatus,
   formatUtcInTimeZone,
@@ -19,6 +23,8 @@ import {
 import type {
   ApplicationEvent,
   ApplicationMessage,
+  CandidateProcessFeedback,
+  HrEvaluationFeedback,
   InterviewInvite,
   JobApplication,
   ResumeSnapshotRecord,
@@ -37,10 +43,13 @@ interface ApplicationDetailsViewProps {
   events: ApplicationEvent[];
   messages: ApplicationMessage[];
   interviews: InterviewInvite[];
+  hrFeedbacks?: HrEvaluationFeedback[];
+  processFeedback?: CandidateProcessFeedback | null;
   timeZone?: string;
   onBack: () => void;
   onWithdrawn: (updated: JobApplication, event: ApplicationEvent) => void;
   onMessageSent: (msg: ApplicationMessage) => void;
+  onProcessFeedbackSaved?: (saved: CandidateProcessFeedback) => void;
   onOpenInterviews: () => void;
   onOpenCoach: (jobTitle: string) => void;
 }
@@ -50,10 +59,13 @@ export const ApplicationDetailsView: React.FC<ApplicationDetailsViewProps> = ({
   events,
   messages,
   interviews,
+  hrFeedbacks = [],
+  processFeedback = null,
   timeZone = 'Asia/Kolkata',
   onBack,
   onWithdrawn,
   onMessageSent,
+  onProcessFeedbackSaved,
   onOpenInterviews,
   onOpenCoach,
 }) => {
@@ -67,11 +79,25 @@ export const ApplicationDetailsView: React.FC<ApplicationDetailsViewProps> = ({
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Hiring Process Feedback Form
+  const [clarityRating, setClarityRating] = useState(processFeedback?.clarityRating ?? 5);
+  const [communicationRating, setCommunicationRating] = useState(
+    processFeedback?.communicationRating ?? 5
+  );
+  const [fairnessRating, setFairnessRating] = useState(processFeedback?.fairnessRating ?? 5);
+  const [processComment, setProcessComment] = useState(processFeedback?.comment ?? '');
+  const [processAnonymous, setProcessAnonymous] = useState(
+    processFeedback?.isAnonymous ?? false
+  );
+  const [savingProcessFb, setSavingProcessFb] = useState(false);
+  const [processFbNotice, setProcessFbNotice] = useState<string | null>(null);
+
   const status = getNormalizedStatus(application);
   const canWithdraw = canTransitionApplicationStatus(status, 'withdrawn', 'candidate').allowed;
   const appEvents = events.filter((e) => e.applicationId === application.id);
   const appMessages = messages.filter((m) => m.applicationId === application.id);
   const appInterviews = interviews.filter((i) => i.applicationId === application.id);
+  const sharedFeedbacks = hrFeedbacks.filter((f) => f.applicationId === application.id);
 
   const loadSnapshot = async (): Promise<ResumeSnapshotRecord | null> => {
     if (snapshot) return snapshot;
@@ -146,6 +172,41 @@ export const ApplicationDetailsView: React.FC<ApplicationDetailsViewProps> = ({
       setError(err instanceof Error ? err.message : 'Failed to send message.');
     } finally {
       setSendingMsg(false);
+    }
+  };
+
+  const handleSaveProcessFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!processComment.trim()) return;
+    setSavingProcessFb(true);
+    setError(null);
+    setProcessFbNotice(null);
+    try {
+      const saved = await apiRequest<CandidateProcessFeedback>(
+        `/api/applications/${application.id}/process-feedback`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            clarityRating,
+            communicationRating,
+            fairnessRating,
+            comment: processComment,
+            isAnonymous: processAnonymous,
+          }),
+        }
+      );
+      onProcessFeedbackSaved?.(saved);
+      setProcessFbNotice(
+        saved.isAnonymous
+          ? 'Your anonymous hiring process review was submitted to HR.'
+          : 'Your hiring process review was submitted to HR.'
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to submit hiring process feedback.'
+      );
+    } finally {
+      setSavingProcessFb(false);
     }
   };
 
@@ -450,6 +511,184 @@ export const ApplicationDetailsView: React.FC<ApplicationDetailsViewProps> = ({
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 {sendingMsg ? 'Sending...' : 'Send Reply'}
               </button>
+            </form>
+          </section>
+
+          {/* Shared HR Constructive Evaluation Feedback */}
+          <section className="glass-panel rounded-xl p-5 space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 text-[#1e3a6e]" aria-hidden="true" />
+              HR Evaluation Feedback ({sharedFeedbacks.length})
+            </h2>
+
+            {sharedFeedbacks.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No HR panel feedback has been shared for this application yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {sharedFeedbacks.map((fb) => (
+                  <div
+                    key={fb.id}
+                    className="rounded-lg border border-slate-200 bg-white/85 p-4 space-y-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900">{fb.roundLabel}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Reviewed by {fb.reviewerName} ·{' '}
+                          <span className="tabular-nums">
+                            {formatUtcInTimeZone(fb.updatedAt, timeZone).dateLabel}
+                          </span>
+                        </p>
+                      </div>
+                      <span className="font-mono font-bold text-[#1e3a6e] tabular-nums">
+                        {fb.overallScore.toFixed(1)} / 5.0
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {FEEDBACK_RATING_LABELS.map((dim) => (
+                        <div
+                          key={dim.key}
+                          className="flex items-center justify-between rounded border border-slate-100 bg-slate-50/70 px-2.5 py-1 text-[11px]"
+                        >
+                          <span className="text-slate-600">{dim.label}</span>
+                          <strong className="text-slate-900 tabular-nums">
+                            {fb.ratings[dim.key]}/5
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-slate-700 leading-relaxed">{fb.candidateSummary}</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1 border-t border-slate-100 text-[11px]">
+                      <div>
+                        <strong className="text-emerald-800">Strengths:</strong>{' '}
+                        <span className="text-slate-600">{fb.strengths}</span>
+                      </div>
+                      <div>
+                        <strong className="text-slate-800">Growth Focus:</strong>{' '}
+                        <span className="text-slate-600">{fb.growthAreas}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 2-Way Candidate Hiring Process Experience Review */}
+          <section className="glass-panel rounded-xl p-5 space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              Rate Hiring Process Experience
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Share feedback on role clarity, communication speed, and fairness with{' '}
+              {application.organizationName}.
+            </p>
+
+            {processFbNotice && (
+              <div
+                className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
+                role="status"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>{processFbNotice}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveProcessFeedback} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="block rounded-lg border border-slate-200 bg-white/80 p-2.5">
+                  <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                    Role Clarity
+                  </span>
+                  <select
+                    aria-label="Role Clarity Rating"
+                    value={clarityRating}
+                    onChange={(e) => setClarityRating(Number(e.target.value))}
+                    className="w-full rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block rounded-lg border border-slate-200 bg-white/80 p-2.5">
+                  <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                    Communication
+                  </span>
+                  <select
+                    aria-label="Communication Rating"
+                    value={communicationRating}
+                    onChange={(e) => setCommunicationRating(Number(e.target.value))}
+                    className="w-full rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block rounded-lg border border-slate-200 bg-white/80 p-2.5">
+                  <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                    Process Fairness
+                  </span>
+                  <select
+                    aria-label="Fairness Rating"
+                    value={fairnessRating}
+                    onChange={(e) => setFairnessRating(Number(e.target.value))}
+                    className="w-full rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <textarea
+                rows={2}
+                required
+                aria-label="Hiring process feedback comment"
+                value={processComment}
+                onChange={(e) => setProcessComment(e.target.value)}
+                placeholder="Share constructive comments on responsiveness, rubric clarity, or interview experience..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={processAnonymous}
+                    onChange={(e) => setProcessAnonymous(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Submit anonymously (hide my name from HR)</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingProcessFb || !processComment.trim()}
+                  className="rounded-lg bg-[#1e3a6e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#162d57] disabled:opacity-50 cursor-pointer"
+                >
+                  {savingProcessFb
+                    ? 'Submitting...'
+                    : processFeedback
+                    ? 'Update Experience Review'
+                    : 'Submit Experience Review'}
+                </button>
+              </div>
             </form>
           </section>
         </div>

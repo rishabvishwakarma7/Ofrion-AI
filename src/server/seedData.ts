@@ -13,8 +13,11 @@ import type {
   AppNotification,
   AtsAnalysisReport,
   AuditEvent,
+  CandidateProcessFeedback,
+  CandidateProfile,
   EmploymentOffer,
   FraudReport,
+  HrEvaluationFeedback,
   InterviewInvite,
   InterviewSession,
   IssuerAuthorization,
@@ -36,6 +39,7 @@ import type {
 
 export interface OfferTrustDatabase {
   users: UserAccount[];
+  candidateProfiles: CandidateProfile[];
   organizations: Organization[];
   issuerAuthorizations: IssuerAuthorization[];
   publicSigningKeys: PublicSigningKey[];
@@ -51,6 +55,8 @@ export interface OfferTrustDatabase {
   interviewInvites: InterviewInvite[];
   applicationMessages: ApplicationMessage[];
   notifications: AppNotification[];
+  hrFeedbacks: HrEvaluationFeedback[];
+  candidateProcessFeedbacks: CandidateProcessFeedback[];
   offers: EmploymentOffer[];
   integrityCases: OfferIntegrityCase[];
   credentials: SignedOfferCredential[];
@@ -65,6 +71,7 @@ export interface OfferTrustDatabase {
 export interface KeyVault {
   issuerPrivateKeys: Record<string, string>;
   holderPrivateKeys: Record<string, string>;
+  userPasswords: Record<string, string>;
 }
 
 export function buildCanonicalOfferText(params: {
@@ -111,6 +118,7 @@ export function createInitialSeed(): { db: OfferTrustDatabase; vault: KeyVault }
     holderPrivateKeys: {
       'user-aarav': aaravHolderKeys.privateKeyPem,
     },
+    userPasswords: {},
   };
 
   const users: UserAccount[] = [
@@ -1320,9 +1328,132 @@ export function createInitialSeed(): { db: OfferTrustDatabase; vault: KeyVault }
     })
   );
 
+  const candidateProfiles: CandidateProfile[] = [
+    {
+      userId: 'user-aarav',
+      fullName: 'Aarav Mehta',
+      email: 'aarav.mehta@example.in',
+      phone: '+91 98765 43210',
+      location: 'Bengaluru, Karnataka, India',
+      headline: 'Senior Frontend & Design Systems Engineer · React & TypeScript',
+      bio: 'Frontend systems engineer with 4+ years building accessible, high-throughput fintech consoles, checkout flows, and WCAG AA component libraries.',
+      currentRole: 'Frontend Engineer II',
+      currentCompany: 'PayPulse Systems Pvt. Ltd.',
+      totalExperienceYears: 4,
+      noticePeriod: '30 Days',
+      currentCtcLabel: '₹18,00,000 CTC',
+      expectedCtcLabel: '₹22,00,000 – ₹26,00,000 CTC',
+      workAuthorization: 'India Citizen · Immediate Domestic Relocation',
+      preferredLocations: ['Bengaluru', 'Hyderabad', 'Remote (India)'],
+      preferredWorkplaceTypes: ['Hybrid', 'Remote'],
+      preferredEmploymentTypes: ['Full-time'],
+      skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'Node.js', 'REST APIs', 'Playwright', 'Web Crypto API'],
+      educationSummary: 'B.Tech Computer Science & Engineering · NIT Surathkal (8.9 CGPA)',
+      highestDegree: 'B.Tech in Computer Science',
+      graduationYear: '2022',
+      certifications: ['Web Accessibility Specialist (IAAP)', 'AWS Certified Cloud Practitioner'],
+      languages: ['English', 'Hindi', 'Kannada'],
+      portfolioUrl: 'https://aaravmehta.dev',
+      linkedinUrl: 'https://linkedin.com/in/aarav-mehta-fe',
+      githubUrl: 'https://github.com/aarav-mehta',
+      openToWork: true,
+      visibleToVerifiedHr: true,
+      updatedAt: '2026-11-28T08:00:00.000Z',
+    },
+  ];
+
+  const hrFeedbacks: HrEvaluationFeedback[] = [
+    {
+      id: 'hrfb-seed-acme-1',
+      applicationId: 'app-1',
+      jobId: 'job-acme-fe',
+      jobTitle: 'Senior Frontend Engineer (Design Systems)',
+      organizationId: 'org-acme',
+      organizationName: 'Acme FinTech India Pvt. Ltd.',
+      candidateId: 'user-aarav',
+      candidateName: 'Aarav Mehta',
+      reviewerId: 'user-priya',
+      reviewerName: 'Priya Nair',
+      roundLabel: 'Final Frontend Architecture Panel',
+      recommendation: 'Strong Hire',
+      ratings: {
+        technicalDepth: 5,
+        problemSolving: 5,
+        communicationClarity: 5,
+        roleAlignment: 4,
+      },
+      overallScore: 4.8,
+      strengths:
+        'Exceptional component architecture, WCAG AA keyboard rigor, and clear state isolation across micro-frontends.',
+      growthAreas:
+        'Continue deepening performance profiling on large financial telemetry tables.',
+      candidateSummary:
+        'Your design system refactoring walkthrough and accessibility standards demonstrated strong senior frontend readiness.',
+      internalCalibrationNotes:
+        'HR-PRIVATE CALIBRATION: Unanimous panel approval at top of L4 band; cleared for offer OFF-2026-ACME-4092.',
+      sharedWithCandidate: true,
+      createdAt: '2026-11-12T14:30:00.000Z',
+      updatedAt: '2026-11-12T14:30:00.000Z',
+    },
+    {
+      id: 'hrfb-seed-razor-1',
+      applicationId: 'app-2',
+      jobId: 'job-razoredge-fs',
+      jobTitle: 'Staff Product Engineer (Trust & Identity)',
+      organizationId: 'org-razoredge',
+      organizationName: 'RazorEdge Labs Pvt. Ltd.',
+      candidateId: 'user-aarav',
+      candidateName: 'Aarav Mehta',
+      reviewerId: 'user-vikram',
+      reviewerName: 'Vikram Rao',
+      roundLabel: 'Portfolio & Identity Architecture Screen',
+      recommendation: 'Hire',
+      ratings: {
+        technicalDepth: 4,
+        problemSolving: 5,
+        communicationClarity: 4,
+        roleAlignment: 4,
+      },
+      overallScore: 4.3,
+      strengths:
+        'Strong practical Web Crypto ECDSA verification design and clear threat modeling instincts.',
+      growthAreas:
+        'Probe multi-region database contention and token revocation edge cases in Dec 8 technical round.',
+      candidateSummary:
+        'Strong security engineering portfolio; advancing to technical deep-dive interview.',
+      internalCalibrationNotes:
+        'HR-PRIVATE CALIBRATION: Hold offer discussion until distributed caching follow-up completes on Dec 8.',
+      sharedWithCandidate: false,
+      createdAt: '2026-11-25T16:15:00.000Z',
+      updatedAt: '2026-11-25T16:15:00.000Z',
+    },
+  ];
+
+  const candidateProcessFeedbacks: CandidateProcessFeedback[] = [
+    {
+      id: 'cpfb-seed-acme-1',
+      applicationId: 'app-1',
+      jobId: 'job-acme-fe',
+      jobTitle: 'Senior Frontend Engineer (Design Systems)',
+      organizationId: 'org-acme',
+      organizationName: 'Acme FinTech India Pvt. Ltd.',
+      candidateId: 'user-aarav',
+      candidateName: 'Aarav Mehta',
+      clarityRating: 5,
+      communicationRating: 5,
+      fairnessRating: 5,
+      overallExperienceScore: 5,
+      comment:
+        'Transparent salary range from day one, zero ghosting, and helpful panel feedback after the architecture round.',
+      isAnonymous: false,
+      createdAt: '2026-11-15T10:30:00.000Z',
+    },
+  ];
+
   return {
     db: {
       users,
+      candidateProfiles,
       organizations,
       issuerAuthorizations,
       publicSigningKeys,
@@ -1338,6 +1469,8 @@ export function createInitialSeed(): { db: OfferTrustDatabase; vault: KeyVault }
       interviewInvites,
       applicationMessages,
       notifications,
+      hrFeedbacks,
+      candidateProcessFeedbacks,
       offers: [offer1],
       integrityCases: [],
       credentials: [credential1],

@@ -21,6 +21,7 @@ import {
 } from '../DashboardWidgets';
 import {
   computeCandidateApplicationMetrics,
+  computeCandidateProfileCompleteness,
   filterAndSortJobs,
   formatUtcInTimeZone,
   getNormalizedStatus,
@@ -34,6 +35,7 @@ import type {
   ApplicationEvent,
   AppNotification,
   AtsAnalysisReport,
+  CandidateProfile,
   EmploymentOffer,
   InterviewInvite,
   InterviewSession,
@@ -48,6 +50,7 @@ import type {
 
 interface CandidateDashboardProps {
   user: UserAccount;
+  candidateProfile?: CandidateProfile;
   resumes: ResumeVersion[];
   atsReports: AtsAnalysisReport[];
   interviewSessions: InterviewSession[];
@@ -68,6 +71,7 @@ interface CandidateDashboardProps {
 
 export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
   user,
+  candidateProfile,
   resumes,
   atsReports,
   interviewSessions,
@@ -76,7 +80,6 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
   savedJobs = [],
   interviewInvites = [],
   applicationEvents = [],
-  notifications = [],
   offers,
   credentials,
   proofRequests,
@@ -91,7 +94,12 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     (o) => o.integrityStatus === 'Issuer-confirmed' || o.integrityStatus === 'Record-matched'
   );
   const activeResume = resumes[0];
-  const profileScore = activeResume
+  const profileCompleteness = candidateProfile
+    ? computeCandidateProfileCompleteness(candidateProfile)
+    : null;
+  const profileScore = profileCompleteness
+    ? profileCompleteness.score
+    : activeResume
     ? Math.min(
         100,
         (activeResume.data.summary.length > 30 ? 25 : 10) +
@@ -122,7 +130,10 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
   );
 
   const recommendedJobs = useMemo(() => {
-    const candidateSkills = resumes.flatMap((r) => r.data.skills);
+    const candidateSkills = [
+      ...(candidateProfile?.skills || []),
+      ...resumes.flatMap((r) => r.data.skills),
+    ];
     const appliedJobIds = new Set(
       applications
         .filter((a) => getNormalizedStatus(a) !== 'withdrawn')
@@ -136,12 +147,32 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     );
     const notApplied = ranked.filter((j) => !appliedJobIds.has(j.id));
     return (notApplied.length > 0 ? notApplied : ranked).slice(0, 3);
-  }, [jobs, resumes, applications]);
+  }, [jobs, resumes, applications, candidateProfile]);
 
-  const unreadNotifs = notifications.filter((n) => !n.isRead).length;
   const awaitingInvites = interviewInvites.filter(
     (i) => i.interviewStatus === 'invited' || i.interviewStatus === 'awaiting_response'
   ).length;
+
+  const highlightCallout =
+    awaitingInvites > 0
+      ? {
+          title: `${awaitingInvites} interview invite awaiting your confirmation`,
+          actionLabel: 'Respond Now',
+          tab: 'interviews',
+        }
+      : pendingProofs.length > 0
+      ? {
+          title: `OfferProof consent requested by ${pendingProofs[0].verifierOrgName}`,
+          actionLabel: 'Review Request',
+          tab: 'offer-passport',
+        }
+      : profileScore < 100
+      ? {
+          title: `Profile ${profileScore}% complete — add remaining job details for HR visibility`,
+          actionLabel: 'Complete Profile',
+          tab: 'my-profile',
+        }
+      : null;
 
   const attentionItems: AttentionItem[] = [];
   if (awaitingInvites > 0) {
@@ -149,7 +180,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
       id: 'att-intv',
       title: `${awaitingInvites} interview invitation(s) awaiting response`,
       detail: `${upcomingInterviews[0]?.organizationName} · ${upcomingInterviews[0]?.jobTitle}`,
-      actionLabel: 'Respond now',
+      actionLabel: 'Respond',
       tab: 'interviews',
       urgency: 'high',
     });
@@ -158,29 +189,41 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     attentionItems.push({
       id: 'att-proof',
       title: `OfferProof request from ${pendingProofs[0].verifierOrgName}`,
-      detail: `${pendingProofs[0].verifierUserName} requested ${pendingProofs[0].requestedClaims.join(', ')} · Candidate consent required`,
-      actionLabel: 'Review consent',
+      detail: `${pendingProofs[0].requestedClaims.join(', ')} · Consent required`,
+      actionLabel: 'Review',
       tab: 'offer-passport',
       urgency: 'high',
+    });
+  }
+  if (profileScore < 100) {
+    attentionItems.push({
+      id: 'att-profile',
+      title: `Candidate profile ${profileScore}% ready`,
+      detail:
+        profileCompleteness?.missingHighlights.slice(0, 3).join(', ') ||
+        'Update preferences & links',
+      actionLabel: 'Edit Profile',
+      tab: 'my-profile',
+      urgency: 'medium',
     });
   }
   if (offers.length > 0) {
     attentionItems.push({
       id: 'att-offer',
-      title: `Authoritative offer ${offers[0].offerCode} (v${offers[0].currentVersion})`,
-      detail: `${offers[0].organizationName} · ₹${offers[0].totalCtcInr.toLocaleString('en-IN')} CTC · ${offers[0].integrityStatus}`,
-      actionLabel: 'Open wallet',
+      title: `Signed offer ${offers[0].offerCode} (v${offers[0].currentVersion})`,
+      detail: `${offers[0].organizationName} · ₹${offers[0].totalCtcInr.toLocaleString('en-IN')} CTC`,
+      actionLabel: 'Open Wallet',
       tab: 'offer-passport',
       urgency: 'normal',
     });
   }
   attentionItems.push({
     id: 'att-jobs',
-    title: `${recommendedJobs.length} skill-matched role(s) open · ${savedJobs.length} saved`,
-    detail: `Browse verified employers and run private Job Fit checks before applying`,
-    actionLabel: 'Find jobs',
+    title: `${recommendedJobs.length} matched roles · ${savedJobs.length} saved`,
+    detail: 'Run private Job Fit checks before submitting an immutable snapshot',
+    actionLabel: 'Find Jobs',
     tab: 'jobs',
-    urgency: 'medium',
+    urgency: 'normal',
   });
 
   const timelineItems: TimelineItem[] = [
@@ -189,7 +232,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
       badgeTop: formatUtcInTimeZone(ev.createdAt, timeZone).dateLabel.split(' ')[0] || 'UPD',
       badgeBottom: formatUtcInTimeZone(ev.createdAt, timeZone).dateLabel.split(' ')[1] || 'LOG',
       title: ev.candidateVisibleMessage,
-      meta: `${ev.actorName} · App ${ev.applicationId}`,
+      meta: `${ev.actorName} · ${ev.applicationId}`,
     })),
     ...offers.slice(0, 1).map((o) => ({
       id: o.id,
@@ -204,12 +247,12 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     <div className="space-y-6">
       <RoleHeroBanner
         firstName={user.name.split(' ')[0]}
-        subtitle={`Candidate Portal · ${user.title} · Job Manager & Verified Offer Passport`}
-        commandPlaceholder="Jump to 'jobs', 'applications', 'saved', 'interviews', or 'passport'..."
+        subtitle={`${candidateProfile?.headline || user.title} · Candidate Workspace`}
+        commandPlaceholder="Jump to 'profile', 'jobs', 'applications', 'interviews', or 'passport'..."
         quickChips={[
+          { label: 'My Profile', tab: 'my-profile' },
           { label: 'Find Jobs', tab: 'jobs' },
-          { label: 'My Applications', tab: 'applications' },
-          { label: 'Interviews', tab: 'interviews' },
+          { label: 'Applications', tab: 'applications' },
           { label: 'Career Studio', tab: 'career-studio' },
         ]}
         tiles={[
@@ -218,15 +261,16 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
           { label: 'Interviews', tab: 'interviews', icon: Calendar },
           { label: 'Passport', tab: 'offer-passport', icon: KeyRound },
         ]}
+        highlightCallout={highlightCallout}
         onNavigate={onNavigate}
       />
 
       {/* Primary Career & Verification KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiSparkCard
-          label="Profile & Resume Readiness"
+          label="Profile Readiness"
           value={`${profileScore}%`}
-          sublabel={`${resumes.length} resume version${resumes.length === 1 ? '' : 's'} saved`}
+          sublabel={`${resumes.length} resume version${resumes.length === 1 ? '' : 's'}`}
           icon={FileText}
           chartType="bars"
           accent="blue"
@@ -242,7 +286,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         <KpiSparkCard
           label="ATS Match Average"
           value={`${avgAts}%`}
-          sublabel={`${atsReports.length} transparent rubric report(s)`}
+          sublabel={`${atsReports.length} rubric report(s)`}
           icon={Target}
           chartType="sparkline"
           accent="blue"
@@ -250,7 +294,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         <KpiSparkCard
           label="Verified Offers"
           value={`${verifiedOffers.length} / ${offers.length}`}
-          sublabel={`${credentials.filter((c) => c.status === 'Active').length} active OfferProof · ${unreadNotifs} unread`}
+          sublabel={`${credentials.filter((c) => c.status === 'Active').length} active credential`}
           icon={CheckCircle2}
           chartType="progress"
           accent="emerald"
@@ -258,75 +302,56 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         />
       </div>
 
-      {/* Section 5: 6 Application Pipeline Summary Metrics */}
-      <section aria-label="Application pipeline summary" className="glass-panel rounded-2xl p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900">Application Pipeline Snapshot</h2>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Recent Applications (with integrated 6-stage pipeline strip) + Upcoming Interviews */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="lg:col-span-7 glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">Application Pipeline</h2>
             <button
               type="button"
               onClick={() => onNavigate('applications')}
               className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
             >
-              Open My Applications →
+              View All ({applications.length}) →
             </button>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            { label: 'Total', value: appMetrics.total },
-            { label: 'Under Review', value: appMetrics.underReview },
-            { label: 'Shortlisted', value: appMetrics.shortlisted },
-            { label: 'Interviews', value: appMetrics.interviewsScheduled },
-            { label: 'Selected', value: appMetrics.selected },
-            { label: 'Not Selected', value: appMetrics.notSelected },
-          ].map((m) => (
-            <div
-              key={m.label}
-              className="rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-3"
-            >
-              <p className="text-[11px] font-medium text-slate-500">{m.label}</p>
-              <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">{m.value}</p>
-            </div>
-          ))}
-        </div>
-      </section>
 
-      {/* Section 5: Recent Applications + Upcoming Interviews */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900">Recent Applications</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('applications')}
-              className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
-            >
-              View All ({applications.length})
-            </button>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 rounded-xl border border-slate-200/70 bg-white/60 px-3 py-2.5 text-center">
+            {[
+              { label: 'Total', value: appMetrics.total },
+              { label: 'Review', value: appMetrics.underReview },
+              { label: 'Shortlisted', value: appMetrics.shortlisted },
+              { label: 'Interviews', value: appMetrics.interviewsScheduled },
+              { label: 'Selected', value: appMetrics.selected },
+              { label: 'Closed', value: appMetrics.notSelected },
+            ].map((m) => (
+              <div key={m.label}>
+                <p className="text-[11px] text-slate-500">{m.label}</p>
+                <p className="text-base font-bold text-slate-900 tabular-nums">{m.value}</p>
+              </div>
+            ))}
           </div>
 
           {applications.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No submitted applications yet. Explore verified openings to apply with a frozen
-              resume snapshot.
+              No submitted applications yet. Explore verified openings to apply.
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-200/70">
               {applications.slice(0, 4).map((app) => (
                 <div
                   key={app.id}
-                  className="rounded-xl border border-slate-200/80 bg-white/85 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  className="py-3 first:pt-1 last:pb-0 flex flex-wrap items-center justify-between gap-3"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <CompanyBadge
                       name={app.organizationName}
                       verified={true}
-                      subtitle={`${app.jobTitle} · ID ${app.id}`}
+                      subtitle={`${app.jobTitle}`}
                     />
                     <p className="text-[11px] text-slate-500 tabular-nums">
                       Applied {formatUtcInTimeZone(app.submittedAt || app.createdAt, timeZone).dateLabel}{' '}
-                      · Snapshot: {app.resumeLabel}
+                      · {app.resumeLabel}
                     </p>
                   </div>
 
@@ -335,7 +360,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onViewApplication(app.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-white cursor-pointer"
                     >
                       Details
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -347,7 +372,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
           )}
         </section>
 
-        <section className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
+        <section className="lg:col-span-5 glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900">Upcoming Interviews</h2>
             <button
@@ -355,45 +380,41 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
               onClick={() => onNavigate('interviews')}
               className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
             >
-              Manage ({interviewInvites.length})
+              Manage ({interviewInvites.length}) →
             </button>
           </div>
 
           {upcomingInterviews.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No upcoming interviews scheduled. Use AI Interview Coach anytime to practice target
-              roles.
+              No upcoming interviews scheduled. Use Interview Coach anytime to practice.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-slate-200/70">
               {upcomingInterviews.slice(0, 3).map((inv) => {
                 const when = formatUtcInTimeZone(inv.scheduledAt, timeZone);
                 return (
-                  <div
-                    key={inv.interviewId}
-                    className="rounded-xl border border-slate-200/80 bg-white/85 p-3.5 space-y-2 text-xs"
-                  >
+                  <div key={inv.interviewId} className="py-3 first:pt-1 last:pb-0 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900 truncate">{inv.jobTitle}</span>
+                      <span className="font-semibold text-slate-900 truncate">{inv.jobTitle}</span>
                       <InterviewStatusBadge status={inv.interviewStatus} />
                     </div>
-                    <p className="text-slate-600 tabular-nums">
+                    <p className="text-slate-500 tabular-nums">
                       {inv.organizationName} · {when.fullLabel}
                     </p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() => onNavigate('interviews')}
                         className="rounded-lg bg-[#1e3a6e] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#162d57] cursor-pointer"
                       >
-                        Respond / Details
+                        Respond
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenCoach(inv.jobTitle)}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                        className="rounded-lg border border-slate-200/80 bg-white/85 px-3 py-1 text-[11px] font-medium text-[#1e3a6e] hover:bg-white cursor-pointer"
                       >
-                        Prepare with Coach
+                        Practice
                       </button>
                     </div>
                   </div>
@@ -404,14 +425,13 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         </section>
       </div>
 
-      {/* Section 5: Skill-Matched Recommended Jobs */}
-      <section className="glass-panel rounded-2xl p-5 space-y-4">
+      {/* Skill-Matched Recommended Jobs */}
+      <section className="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Recommended Opportunities</h2>
+            <h2 className="text-sm font-bold text-slate-900">Recommended Roles</h2>
             <p className="text-[11px] text-slate-500">
-              Matched purely on your Career Studio skills and role preferences (never personal
-              attributes).
+              Matched strictly by verified skills and target preferences.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -428,7 +448,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
               onClick={() => onNavigate('jobs')}
               className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
             >
-              Explore All Jobs →
+              Explore All →
             </button>
           </div>
         </div>
@@ -437,9 +457,9 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
           {recommendedJobs.map((job) => (
             <div
               key={job.id}
-              className="rounded-xl border border-slate-200/80 bg-white/85 p-4 flex flex-col justify-between gap-3"
+              className="glass-subtle rounded-xl p-4 flex flex-col justify-between gap-3"
             >
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <CompanyBadge
                   name={job.organizationName}
                   verified={job.organizationVerified}
@@ -452,15 +472,15 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
                     : job.compensationRangeLabel}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Skills: {job.requiredSkills.slice(0, 4).join(' · ')}
+                  {job.requiredSkills.slice(0, 4).join(' · ')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onViewJob(job.id)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                className="w-full rounded-lg border border-slate-200/80 bg-white/85 px-3 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-white cursor-pointer"
               >
-                View Opportunity
+                View Role
               </button>
             </div>
           ))}

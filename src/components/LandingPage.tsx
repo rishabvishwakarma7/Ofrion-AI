@@ -54,6 +54,7 @@ interface PublicVerifyResult {
 interface LandingPageProps {
   bootstrap: BootstrapSummary | null;
   onEnterWorkspace: (userId: string, role?: PortalRole) => void;
+  onOpenAuth: (tab?: 'signin' | 'register') => void;
   onRegisterCandidate: (name: string, email: string, headline: string) => Promise<void>;
 }
 
@@ -146,6 +147,7 @@ const WORKFLOW_STEPS = [
 export const LandingPage: React.FC<LandingPageProps> = ({
   bootstrap,
   onEnterWorkspace,
+  onOpenAuth,
   onRegisterCandidate,
 }) => {
   const [activeRoleTab, setActiveRoleTab] = useState<ShowcaseRoleKey>('candidate');
@@ -399,13 +401,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => onEnterWorkspace('user-aarav', 'candidate')}
+              className="hidden sm:inline-flex items-center rounded-lg border border-slate-200/80 bg-white/80 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-white hover:text-[#1e3a6e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Demo
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('signin')}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a6e] px-4 py-2 text-sm font-medium text-white hover:bg-[#162d57] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Open Workspace
+              Sign In
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -413,13 +422,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       <main id="top">
-        {/* Hero Split — TrustSense rhythm with delicate glassmorphism */}
+        {/* Hero Split — minimal luminous glassmorphism */}
         <section className="mx-auto max-w-7xl px-6 pt-12 pb-12 lg:pt-16 lg:pb-16">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 items-center">
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#1e3a6e]">
                 <ShieldCheck className="h-4 w-4 text-[#1e3a6e]" aria-hidden="true" />
-                <span>OFRION · Trusted by Candidates, HR Teams &amp; Campus Verifiers</span>
+                <span>OFRION · Cryptographic Offer Trust &amp; Career Studio</span>
               </div>
 
               <h1 className="text-4xl lg:text-[50px] font-bold tracking-tight text-slate-900 leading-[1.08] [text-wrap:balance]">
@@ -428,18 +437,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h1>
 
               <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-                Every offer issued on OFRION carries an ECDSA P-256 signature, SHA-256 hash-chain
-                ledger anchor, and selective-disclosure OfferProof credential—paired with an ATS
-                Resume Studio and live AI interview practicer for candidates.
+                Tamper-proof ECDSA P-256 signed offers, selective-disclosure OfferProofs, ATS
+                Resume Studio, and live AI interview practice in one quiet workspace.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => onEnterWorkspace('user-aarav', 'candidate')}
+                  onClick={() => onOpenAuth('register')}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a6e] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#162d57] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Launch Candidate Studio
+                  Create Account / Sign In
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <a
@@ -930,12 +938,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               {/* Highlight 3: Ecosystem & Campus Impact */}
-              <div className="nova-hero-banner rounded-2xl p-6 text-white space-y-4">
-                <div className="flex items-center gap-2.5 text-sm font-bold text-white">
-                  <Scale className="h-4 w-4 text-slate-200" aria-hidden="true" />
+              <div className="glass-highlight rounded-2xl p-6 space-y-4">
+                <div className="flex items-center gap-2.5 text-sm font-bold text-[#1e3a6e]">
+                  <Scale className="h-4 w-4 text-[#1e3a6e]" aria-hidden="true" />
                   <span>03. Ecosystem &amp; Campus Impact</span>
                 </div>
-                <ul className="space-y-2.5 text-xs text-slate-100 leading-relaxed">
+                <ul className="space-y-2.5 text-xs text-slate-700 leading-relaxed">
                   <li>Builds verifiable trust between candidates, recruiters &amp; hiring teams</li>
                   <li>Reduces fake offer letters and compensation-tampering recruitment fraud</li>
                   <li>Improves transparency in campus placements and empowers better career choices</li>

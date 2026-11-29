@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Calendar,
+  ClipboardCheck,
   Eye,
   FileText,
   Info,
@@ -9,8 +10,14 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
+import { CandidateProfileDrawer } from './CandidateProfileDrawer';
 import { apiRequest } from '../../lib/apiClient';
+import {
+  FEEDBACK_RATING_LABELS,
+  FEEDBACK_RECOMMENDATIONS,
+} from '../../lib/hrFeedback';
 import {
   APPLICATION_STATUS_LABELS,
   formatUtcInTimeZone,
@@ -21,6 +28,9 @@ import type {
   ApplicationMessage,
   ApplicationPrivateRecord,
   ApplicationStatus,
+  FeedbackRecommendation,
+  HrEvaluationFeedback,
+  HrFeedbackRatings,
   InterviewFormat,
   InterviewInvite,
   InterviewSession,
@@ -42,6 +52,7 @@ interface HrPipelineProps {
   interviewSessions: InterviewSession[];
   interviewInvites?: InterviewInvite[];
   applicationMessages?: ApplicationMessage[];
+  hrFeedbacks?: HrEvaluationFeedback[];
   onJobCreated: (job: JobOpening) => void;
   onJobUpdated?: (job: JobOpening) => void;
   onApplicationUpdated: (
@@ -56,6 +67,10 @@ interface HrPipelineProps {
   ) => void;
   onInterviewUpdated?: (invite: InterviewInvite, event: ApplicationEvent) => void;
   onMessageSent?: (msg: ApplicationMessage, event: ApplicationEvent) => void;
+  onFeedbackSaved?: (
+    feedback: HrEvaluationFeedback,
+    event?: ApplicationEvent | null
+  ) => void;
 }
 
 const HR_STATUS_OPTIONS: { value: ApplicationStatus; label: string }[] = [
@@ -73,12 +88,14 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
   interviewSessions,
   interviewInvites = [],
   applicationMessages = [],
+  hrFeedbacks = [],
   onJobCreated,
   onJobUpdated,
   onApplicationUpdated,
   onInterviewCreated,
   onInterviewUpdated,
   onMessageSent,
+  onFeedbackSaved,
 }) => {
   const [showNewJob, setShowNewJob] = useState(false);
   const [title, setTitle] = useState('');
@@ -117,10 +134,11 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
   const [candidateStatusMsg, setCandidateStatusMsg] = useState('');
   const [privateNotes, setPrivateNotes] = useState(activeApp?.recruiterNotes || '');
 
-  // Snapshot viewer
+  // Snapshot viewer & Profile Drawer
   const [snapshotMap, setSnapshotMap] = useState<Record<string, ResumeSnapshotRecord>>({});
   const [showSnapshot, setShowSnapshot] = useState(false);
   const [loadingSnap, setLoadingSnap] = useState(false);
+  const [profileDrawerCandidateId, setProfileDrawerCandidateId] = useState<string | null>(null);
 
   // Interview Invite form
   const [showScheduleForm, setShowScheduleForm] = useState(false);
@@ -139,6 +157,22 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
 
   // Candidate Messaging
   const [hrMessageBody, setHrMessageBody] = useState('');
+
+  // Inline Structured HR Feedback
+  const [showInlineFeedbackForm, setShowInlineFeedbackForm] = useState(false);
+  const [fbRound, setFbRound] = useState('Technical Evaluation');
+  const [fbRecommendation, setFbRecommendation] = useState<FeedbackRecommendation>('Hire');
+  const [fbRatings, setFbRatings] = useState<HrFeedbackRatings>({
+    technicalDepth: 4,
+    problemSolving: 4,
+    communicationClarity: 4,
+    roleAlignment: 4,
+  });
+  const [fbStrengths, setFbStrengths] = useState('');
+  const [fbGrowthAreas, setFbGrowthAreas] = useState('');
+  const [fbCandidateSummary, setFbCandidateSummary] = useState('');
+  const [fbInternalNotes, setFbInternalNotes] = useState('');
+  const [fbShareWithCandidate, setFbShareWithCandidate] = useState(true);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -356,12 +390,57 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
     }
   };
 
+  const handleCreateStructuredFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeApp) return;
+    setBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{
+        feedback: HrEvaluationFeedback;
+        event?: ApplicationEvent | null;
+      }>('/api/hr/feedback', {
+        method: 'POST',
+        body: JSON.stringify({
+          applicationId: activeApp.id,
+          roundLabel: fbRound,
+          recommendation: fbRecommendation,
+          ratings: fbRatings,
+          strengths: fbStrengths,
+          growthAreas: fbGrowthAreas,
+          candidateSummary: fbCandidateSummary,
+          internalCalibrationNotes: fbInternalNotes,
+          sharedWithCandidate: fbShareWithCandidate,
+        }),
+      });
+      onFeedbackSaved?.(res.feedback, res.event);
+      setShowInlineFeedbackForm(false);
+      setFbStrengths('');
+      setFbGrowthAreas('');
+      setFbCandidateSummary('');
+      setFbInternalNotes('');
+      setFeedback(
+        `Saved "${res.feedback.roundLabel}" scorecard (${res.feedback.overallScore}/5) for ${activeApp.candidateName}.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to save structured HR feedback.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const activeAppSnapshot = activeApp ? snapshotMap[activeApp.id] : undefined;
   const activeAppInvites = activeApp
     ? interviewInvites.filter((i) => i.applicationId === activeApp.id)
     : [];
   const activeAppMessages = activeApp
     ? applicationMessages.filter((m) => m.applicationId === activeApp.id)
+    : [];
+  const activeAppFeedbacks = activeApp
+    ? hrFeedbacks.filter((f) => f.applicationId === activeApp.id)
     : [];
   const isWithdrawn = activeApp ? getNormalizedStatus(activeApp) === 'withdrawn' : false;
 
@@ -696,7 +775,15 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
                     {formatUtcInTimeZone(activeApp.submittedAt || activeApp.createdAt, 'Asia/Kolkata').dateLabel}
                   </p>
                 </div>
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setProfileDrawerCandidateId(activeApp.candidateId)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    View Candidate Profile
+                  </button>
                   <ApplicationStatusBadge status={getNormalizedStatus(activeApp)} />
                   <span className="font-mono text-xs font-bold text-slate-800 tabular-nums">
                     {activeApp.atsMatchScore}% Skill Match
@@ -1056,6 +1143,166 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
                 </form>
               </div>
 
+              {/* Inline Structured HR Feedback */}
+              <div className="border-t border-slate-100 pt-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[#1e3a6e]" aria-hidden="true" />
+                    Structured Evaluation Feedback ({activeAppFeedbacks.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowInlineFeedbackForm((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    {showInlineFeedbackForm ? 'Close Form' : 'Record Scorecard'}
+                  </button>
+                </div>
+
+                {showInlineFeedbackForm && (
+                  <form
+                    onSubmit={handleCreateStructuredFeedback}
+                    className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 text-xs"
+                  >
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className="block font-medium text-slate-700 mb-1">
+                          Round Label *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={fbRound}
+                          onChange={(e) => setFbRound(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-slate-700 mb-1">
+                          Recommendation *
+                        </label>
+                        <select
+                          value={fbRecommendation}
+                          onChange={(e) =>
+                            setFbRecommendation(e.target.value as FeedbackRecommendation)
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        >
+                          {FEEDBACK_RECOMMENDATIONS.map((rec) => (
+                            <option key={rec} value={rec}>
+                              {rec}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {FEEDBACK_RATING_LABELS.map((dim) => (
+                        <div
+                          key={dim.key}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                        >
+                          <span className="font-medium text-slate-700">{dim.label}</span>
+                          <select
+                            aria-label={dim.label}
+                            value={fbRatings[dim.key]}
+                            onChange={(e) =>
+                              setFbRatings((prev) => ({
+                                ...prev,
+                                [dim.key]: Number(e.target.value),
+                              }))
+                            }
+                            className="rounded border border-slate-200 px-1.5 py-0.5 text-xs tabular-nums"
+                          >
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <option key={n} value={n}>
+                                {n}/5
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <textarea
+                        rows={2}
+                        required
+                        value={fbStrengths}
+                        onChange={(e) => setFbStrengths(e.target.value)}
+                        placeholder="Observed strengths *"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                      <textarea
+                        rows={2}
+                        value={fbGrowthAreas}
+                        onChange={(e) => setFbGrowthAreas(e.target.value)}
+                        placeholder="Actionable growth areas (optional)"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+
+                    <textarea
+                      rows={2}
+                      required
+                      value={fbCandidateSummary}
+                      onChange={(e) => setFbCandidateSummary(e.target.value)}
+                      placeholder="Candidate-visible constructive summary *"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    />
+                    <textarea
+                      rows={2}
+                      value={fbInternalNotes}
+                      onChange={(e) => setFbInternalNotes(e.target.value)}
+                      placeholder="HR-private calibration notes (strictly hidden from candidate)"
+                      className="w-full rounded-lg border border-amber-200 bg-amber-50/50 px-2.5 py-1.5"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={fbShareWithCandidate}
+                          onChange={(e) => setFbShareWithCandidate(e.target.checked)}
+                        />
+                        <span>Share constructive summary with candidate</span>
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="rounded-lg bg-[#1e3a6e] px-3.5 py-1.5 font-medium text-white hover:bg-[#162d57] disabled:opacity-50 cursor-pointer"
+                      >
+                        Save Scorecard
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {activeAppFeedbacks.length > 0 && (
+                  <div className="space-y-2">
+                    {activeAppFeedbacks.map((fb) => (
+                      <div
+                        key={fb.id}
+                        className="rounded-lg border border-slate-200 bg-white p-3 text-xs space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">
+                            {fb.roundLabel} · {fb.recommendation}
+                          </span>
+                          <span className="font-mono font-bold text-[#1e3a6e] tabular-nums">
+                            {fb.overallScore.toFixed(1)}/5.0 ·{' '}
+                            {fb.sharedWithCandidate ? 'Shared' : 'HR-Private'}
+                          </span>
+                        </div>
+                        <p className="text-slate-600">{fb.candidateSummary}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-start gap-2 rounded-lg bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">
                 <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
@@ -1094,6 +1341,11 @@ export const HrPipeline: React.FC<HrPipelineProps> = ({
           )}
         </div>
       </div>
+
+      <CandidateProfileDrawer
+        candidateId={profileDrawerCandidateId}
+        onClose={() => setProfileDrawerCandidateId(null)}
+      />
     </div>
   );
 };

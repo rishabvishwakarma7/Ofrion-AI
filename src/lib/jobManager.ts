@@ -1,6 +1,7 @@
 import type {
   ApplicationStage,
   ApplicationStatus,
+  CandidateProfile,
   InterviewStatus,
   JobApplication,
   JobOpening,
@@ -672,4 +673,58 @@ export function computeCandidateApplicationMetrics(applications: JobApplication[
     notSelected: normalized.filter((s) => s === 'not_selected').length,
     withdrawn: normalized.filter((s) => s === 'withdrawn').length,
   };
+}
+
+export function sanitizeExternalUrl(rawUrl: string): {
+  valid: boolean;
+  value: string;
+  error?: string;
+} {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) {
+    return { valid: true, value: '' };
+  }
+  const withScheme =
+    /^https?:\/\//i.test(trimmed) || trimmed.includes(':')
+      ? trimmed
+      : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return {
+        valid: false,
+        value: '',
+        error: 'Only http:// or https:// web links are permitted.',
+      };
+    }
+    return { valid: true, value: parsed.toString() };
+  } catch {
+    return {
+      valid: false,
+      value: '',
+      error: 'Please enter a valid web URL (for example https://github.com/username).',
+    };
+  }
+}
+
+export function computeCandidateProfileCompleteness(profile: Partial<CandidateProfile>): {
+  score: number;
+  missingHighlights: string[];
+} {
+  const checks: { label: string; ok: boolean; weight: number }[] = [
+    { label: 'Headline & Bio', ok: Boolean(profile.headline?.trim() && (profile.bio?.trim().length || 0) >= 20), weight: 15 },
+    { label: 'Phone & Location', ok: Boolean(profile.phone?.trim() && profile.location?.trim()), weight: 15 },
+    { label: 'Experience & Notice Period', ok: Boolean(typeof profile.totalExperienceYears === 'number' && profile.noticePeriod?.trim()), weight: 15 },
+    { label: 'Expected Compensation & Work Auth', ok: Boolean(profile.expectedCtcLabel?.trim() && profile.workAuthorization?.trim()), weight: 15 },
+    { label: 'Core Skills (3+)', ok: (profile.skills?.length || 0) >= 3, weight: 15 },
+    { label: 'Education Details', ok: Boolean(profile.highestDegree?.trim() && profile.educationSummary?.trim()), weight: 15 },
+    { label: 'Portfolio / LinkedIn / GitHub Link', ok: Boolean(profile.portfolioUrl?.trim() || profile.linkedinUrl?.trim() || profile.githubUrl?.trim()), weight: 10 },
+  ];
+
+  const score = Math.min(
+    100,
+    checks.reduce((acc, c) => acc + (c.ok ? c.weight : 0), 0)
+  );
+  const missingHighlights = checks.filter((c) => !c.ok).map((c) => c.label);
+  return { score, missingHighlights };
 }

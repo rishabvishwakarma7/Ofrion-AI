@@ -6,9 +6,11 @@ import {
   canTransitionApplicationStatus,
   canTransitionInterviewStatus,
   computeCandidateApplicationMetrics,
+  computeCandidateProfileCompleteness,
   filterAndSortJobs,
   formatUtcInTimeZone,
   sanitizeApplicationForCandidate,
+  sanitizeExternalUrl,
   validateApplicationSubmission,
 } from './jobManager';
 import type {
@@ -364,4 +366,36 @@ test('Role transitions, UTC timezone formatting (IST & DST), and metrics calcula
   assert.equal(metrics.total, 2);
   assert.equal(metrics.underReview, 1);
   assert.equal(metrics.selected, 1);
+});
+
+test('Candidate Profile helpers: URL sanitization blocks unsafe schemes and completeness highlights gaps', () => {
+  assert.equal(sanitizeExternalUrl('').valid, true);
+  assert.equal(sanitizeExternalUrl('github.com/aarav').value, 'https://github.com/aarav');
+  assert.equal(sanitizeExternalUrl('https://linkedin.com/in/aarav').valid, true);
+  assert.equal(sanitizeExternalUrl('javascript:alert(1)').valid, false);
+  assert.equal(sanitizeExternalUrl('data:text/html,<script>').valid, false);
+
+  const full = computeCandidateProfileCompleteness({
+    headline: 'Frontend Engineer',
+    bio: 'Building accessible fintech interfaces and scalable design systems.',
+    phone: '+91 9876543210',
+    location: 'Bengaluru, India',
+    totalExperienceYears: 4,
+    noticePeriod: '30 Days',
+    expectedCtcLabel: '₹24L – ₹28L CTC',
+    workAuthorization: 'India Citizen',
+    skills: ['React', 'TypeScript', 'Node.js'],
+    highestDegree: 'B.Tech CS',
+    educationSummary: 'NIT Surathkal · 8.9 CGPA',
+    githubUrl: 'https://github.com/aarav-mehta',
+  });
+  assert.equal(full.score, 100);
+  assert.deepEqual(full.missingHighlights, []);
+
+  const partial = computeCandidateProfileCompleteness({
+    headline: 'Engineer',
+    skills: ['React'],
+  });
+  assert.ok(partial.score < 50);
+  assert.ok(partial.missingHighlights.includes('Portfolio / LinkedIn / GitHub Link'));
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Briefcase,
   CheckCircle2,
+  ClipboardCheck,
   FileCheck2,
   FileText,
   KeyRound,
@@ -66,6 +67,22 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
   const repFirstName =
     user?.name?.split(' ')[0] || organization?.authorizedRepName?.split(' ')[0] || 'HR Lead';
 
+  const readyProofPresentations = proofRequests.some((p) => p.status === 'presented');
+  const highlightCallout =
+    manualReviews.length > 0
+      ? {
+          title: `${manualReviews.length} OfferIntegrity scan flagged for human review`,
+          actionLabel: 'Inspect Scan',
+          tab: 'offer-integrity',
+        }
+      : readyProofPresentations
+      ? {
+          title: 'Incoming OfferProof presentation ready for verification',
+          actionLabel: 'Verify Proof',
+          tab: 'offer-proof',
+        }
+      : null;
+
   const attentionItems: AttentionItem[] = [];
   if (manualReviews.length > 0) {
     attentionItems.push({
@@ -77,7 +94,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
       urgency: 'high',
     });
   }
-  if (proofRequests.some((p) => p.status === 'presented')) {
+  if (readyProofPresentations) {
     attentionItems.push({
       id: 'hr-proof-ready',
       title: 'Candidate OfferProof presentation ready to verify',
@@ -89,16 +106,16 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
   }
   attentionItems.push({
     id: 'hr-pipeline',
-    title: `${applications.length} candidate application(s) in active pipeline`,
-    detail: `${shortlisted.length} shortlisted / scheduled · Explainable ATS evidence ready`,
+    title: `${applications.length} candidate application(s) in pipeline`,
+    detail: `${shortlisted.length} shortlisted / scheduled · ATS evidence ready`,
     actionLabel: 'Review pipeline',
     tab: 'pipeline',
     urgency: 'medium',
   });
   attentionItems.push({
     id: 'hr-offers',
-    title: `${offers.length} cryptographically signed offer(s) issued`,
-    detail: 'Track OfferChange Radar v1 → v2 amendments and issue new signed letters',
+    title: `${offers.length} signed offer(s) active`,
+    detail: 'Track OfferChange Radar revisions and issue ECDSA-signed letters',
     actionLabel: 'Manage offers',
     tab: 'offers',
     urgency: 'normal',
@@ -126,12 +143,13 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
       <RoleHeroBanner
         firstName={repFirstName}
         subtitle={`${organization?.name || 'HR Recruitment Workspace'} · Authorized Offer Signatory`}
-        commandPlaceholder="Jump to 'pipeline', 'issue offer', 'integrity', or 'offerproof'..."
+        commandPlaceholder="Jump to 'pipeline', 'candidates', 'offers', 'integrity', or 'offerproof'..."
         quickChips={[
-          { label: 'Candidate Pipeline', tab: 'pipeline' },
+          { label: 'Jobs & Pipeline', tab: 'pipeline' },
+          { label: 'Candidate Profiles', tab: 'talent-directory' },
+          { label: 'Feedback & Reviews', tab: 'feedback' },
           { label: 'Issue Offer', tab: 'offers' },
           { label: 'OfferIntegrity', tab: 'offer-integrity' },
-          { label: 'OfferProof Verifier', tab: 'offer-proof' },
         ]}
         tiles={[
           { label: 'Pipeline', tab: 'pipeline', icon: Users },
@@ -139,6 +157,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
           { label: 'Integrity', tab: 'offer-integrity', icon: FileCheck2 },
           { label: 'OfferProof', tab: 'offer-proof', icon: ShieldCheck },
         ]}
+        highlightCallout={highlightCallout}
         onNavigate={onNavigate}
       />
 
@@ -147,7 +166,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
         <KpiSparkCard
           label="Published Openings"
           value={String(jobs.filter((j) => j.status === 'published').length)}
-          sublabel={`${jobs.length} total organization roles`}
+          sublabel={`${jobs.length} organization roles`}
           icon={Briefcase}
           chartType="bars"
           accent="blue"
@@ -171,7 +190,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
         <KpiSparkCard
           label="OfferProof Checks"
           value={String(proofRequests.length)}
-          sublabel={`${verifiedProofsCount} cryptographically verified`}
+          sublabel={`${verifiedProofsCount} verified`}
           icon={KeyRound}
           chartType="progress"
           accent="emerald"
@@ -192,10 +211,16 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
         timelineItems={timelineItems}
         quickActions={[
           {
-            label: 'Jobs & Pipeline',
-            sublabel: 'Publish & screen candidates',
-            tab: 'pipeline',
+            label: 'Candidate Profiles',
+            sublabel: 'Browse opted-in talent',
+            tab: 'talent-directory',
             icon: Users,
+          },
+          {
+            label: 'Feedback & Reviews',
+            sublabel: 'Scorecards & candidate reviews',
+            tab: 'feedback',
+            icon: ClipboardCheck,
           },
           {
             label: 'Issue Signed Offer',
@@ -227,7 +252,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
                 Recruitment Trends &amp; Compensation Benchmarks
               </h2>
               <p className="text-xs text-slate-500">
-                Verified offer ratio, duplicate detection alerts, and role-level CTC distribution
+                Verified offer ratio, duplicate alerts, and role-level CTC distribution
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 tabular-nums">
@@ -250,7 +275,7 @@ export const HrDashboard: React.FC<HrDashboardProps> = ({
             {recruitmentTrends.compensationByRole.map((row) => (
               <div
                 key={row.role}
-                className="rounded-xl border border-slate-200/80 bg-white/80 p-4 flex items-center justify-between gap-4 text-xs"
+                className="glass-subtle rounded-xl p-4 flex items-center justify-between gap-4 text-xs"
               >
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900 truncate">{row.role}</p>

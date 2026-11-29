@@ -76,7 +76,16 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
 
   it('prevents cross-user candidate access, cross-org HR access, and recruiter note leakage', async () => {
     const aaravToken = await loginAs('user-aarav', 'candidate');
-    const diyaToken = await loginAs('user-diya', 'candidate');
+    const regDiya = await jsonReq<{ token: string }>('/api/auth/register-candidate', {
+      method: 'POST',
+      body: {
+        name: 'Diya Sharma',
+        email: 'diya.sharma@example.in',
+        headline: 'Backend Developer',
+      },
+    });
+    assert.equal(regDiya.status, 201);
+    const diyaToken = regDiya.data.token;
     const priyaToken = await loginAs('user-priya', 'hr');
     const vikramToken = await loginAs('user-vikram', 'hr');
 
@@ -152,13 +161,13 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
       method: 'POST',
       token: aaravToken,
       body: {
-        resumeVersionId: 'res-aarav-1',
+        resumeVersionId: 'res-aarav-v1',
         consentApproved: true,
       },
     });
     assert.equal(closedSubmit.status, 409);
 
-    // Valid Smart Apply to open job-acme-intern (has required sq-intern-1)
+    // Valid Smart Apply to open job-acme-intern (has required sq-int-1 & sq-int-2)
     const idemKey = `idem-test-${Date.now()}`;
     const submitRes = await jsonReq<{
       application: { id: string; submittedResumeHash: string };
@@ -167,12 +176,17 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
       method: 'POST',
       token: aaravToken,
       body: {
-        resumeVersionId: 'res-aarav-1',
+        resumeVersionId: 'res-aarav-v1',
         coverLetter: 'Excited to contribute to OFRION platform security.',
         screeningAnswers: [
           {
-            questionId: 'sq-intern-1',
-            prompt: 'Can you commit to 6 months on-site in Bengaluru?',
+            questionId: 'sq-int-1',
+            prompt: 'Confirm your expected graduation month and university.',
+            answer: 'May 2027, NITK Surathkal',
+          },
+          {
+            questionId: 'sq-int-2',
+            prompt: 'Are you available for a 6-month full-time on-site internship?',
             answer: 'Yes',
           },
         ],
@@ -189,7 +203,7 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
       method: 'POST',
       token: aaravToken,
       body: {
-        resumeVersionId: 'res-aarav-1',
+        resumeVersionId: 'res-aarav-v1',
         consentApproved: true,
         idempotencyReference: idemKey,
       },
@@ -202,8 +216,11 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
       method: 'POST',
       token: aaravToken,
       body: {
-        resumeVersionId: 'res-aarav-1',
-        screeningAnswers: [{ questionId: 'sq-intern-1', prompt: 'q', answer: 'Yes' }],
+        resumeVersionId: 'res-aarav-v1',
+        screeningAnswers: [
+          { questionId: 'sq-int-1', prompt: 'q1', answer: 'May 2027' },
+          { questionId: 'sq-int-2', prompt: 'q2', answer: 'Yes' },
+        ],
         consentApproved: true,
         idempotencyReference: `${idemKey}-new`,
       },
@@ -215,12 +232,12 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
       '/api/workspace',
       { token: aaravToken }
     );
-    const res1 = wsBefore.data.resumes.find((r) => r.id === 'res-aarav-1')!;
+    const res1 = wsBefore.data.resumes.find((r) => r.id === 'res-aarav-v1')!;
     await jsonReq('/api/resumes', {
       method: 'POST',
       token: aaravToken,
       body: {
-        id: 'res-aarav-1',
+        id: 'res-aarav-v1',
         label: 'Edited After Submit',
         templateId: 'modern-minimal',
         targetRole: 'Updated Target',
@@ -316,4 +333,206 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
     const cancelledInv = myIntvs.data.items.find((i) => i.interviewId === invId);
     assert.equal(cancelledInv?.interviewStatus, 'cancelled');
   });
+
+  it('supports password registration/login, candidate profile persistence, and HR profile visibility enforcement', async () => {
+    const email = `meera.rao.${Date.now()}@example.in`;
+    const regRes = await jsonReq<{ token: string; user: { id: string } }>('/api/auth/register-candidate', {
+      method: 'POST',
+      body: {
+        name: 'Meera Rao',
+        email,
+        headline: 'Fullstack Engineer',
+        password: 'secure-pass-2026',
+        location: 'Hyderabad, India',
+      },
+    });
+    assert.equal(regRes.status, 201);
+    const meeraId = regRes.data.user.id;
+
+    // Wrong password rejected
+    const badLogin = await jsonReq('/api/auth/login', {
+      method: 'POST',
+      body: { email, password: 'wrong-password' },
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Valid password logs in cleanly
+    const goodLogin = await jsonReq<{ token: string; user: { id: string } }>('/api/auth/login', {
+      method: 'POST',
+      body: { email, password: 'secure-pass-2026' },
+    });
+    assert.equal(goodLogin.status, 200);
+    assert.equal(goodLogin.data.user.id, meeraId);
+    const meeraToken = goodLogin.data.token;
+
+    // Reject javascript: scheme in portfolio URL
+    const unsafeRes = await jsonReq('/api/candidate/profile', {
+      method: 'PUT',
+      token: meeraToken,
+      body: { portfolioUrl: 'javascript:alert(1)' },
+    });
+    assert.equal(unsafeRes.status, 400);
+
+    // Save complete candidate profile with visibleToVerifiedHr = false first
+    const saveRes = await jsonReq<{ profile: { fullName: string; noticePeriod: string; githubUrl: string } }>(
+      '/api/candidate/profile',
+      {
+        method: 'PUT',
+        token: meeraToken,
+        body: {
+          fullName: 'Meera Rao',
+          phone: '+91 98111 22334',
+          location: 'Hyderabad, India',
+          headline: 'Backend & Distributed Systems Engineer',
+          bio: 'Designing low-latency Node.js and PostgreSQL services.',
+          totalExperienceYears: 3,
+          noticePeriod: '15 Days',
+          expectedCtcLabel: '₹20L – ₹25L CTC',
+          workAuthorization: 'India Citizen',
+          skills: ['Node.js', 'TypeScript', 'PostgreSQL'],
+          githubUrl: 'https://github.com/meera-rao',
+          visibleToVerifiedHr: false,
+        },
+      }
+    );
+    assert.equal(saveRes.status, 200);
+    assert.equal(saveRes.data.profile.noticePeriod, '15 Days');
+    assert.equal(saveRes.data.profile.githubUrl, 'https://github.com/meera-rao');
+
+    // Candidate cannot access HR profile inspection endpoint
+    const candToHrRes = await jsonReq(`/api/hr/candidates/${meeraId}/profile`, {
+      token: meeraToken,
+    });
+    assert.equal(candToHrRes.status, 403);
+
+    // HR blocked when candidate set visibleToVerifiedHr=false and did not apply to org
+    const priyaToken = await loginAs('user-priya', 'hr');
+    const hiddenRes = await jsonReq(`/api/hr/candidates/${meeraId}/profile`, {
+      token: priyaToken,
+    });
+    assert.equal(hiddenRes.status, 403);
+
+    // Turn visibility on -> verified HR can view complete profile
+    await jsonReq('/api/candidate/profile', {
+      method: 'PUT',
+      token: meeraToken,
+      body: { visibleToVerifiedHr: true },
+    });
+
+    const hrViewRes = await jsonReq<{ profile: { noticePeriod: string; githubUrl: string } }>(
+      `/api/hr/candidates/${meeraId}/profile`,
+      { token: priyaToken }
+    );
+    assert.equal(hrViewRes.status, 200);
+    assert.equal(hrViewRes.data.profile.noticePeriod, '15 Days');
+    assert.equal(hrViewRes.data.profile.githubUrl, 'https://github.com/meera-rao');
+  });
+
+  it('enforces HR feedback org isolation, strips internal calibration notes, and masks anonymous candidate experience reviews', async () => {
+    const aaravToken = await loginAs('user-aarav', 'candidate');
+    const priyaToken = await loginAs('user-priya', 'hr');
+    const vikramToken = await loginAs('user-vikram', 'hr');
+
+    // Vikram (RazorEdge) cannot submit HR feedback for Acme application app-1 (403)
+    const crossOrgFeedback = await jsonReq('/api/hr/feedback', {
+      method: 'POST',
+      token: vikramToken,
+      body: {
+        applicationId: 'app-1',
+        roundLabel: 'Cross-Org Probe',
+        recommendation: 'Hold',
+        ratings: { technicalDepth: 3, problemSolving: 3, communicationClarity: 3, roleAlignment: 3 },
+        strengths: 'N/A',
+        candidateSummary: 'Should fail',
+      },
+    });
+    assert.equal(crossOrgFeedback.status, 403);
+
+    // Priya (Acme) submits a private-first HR feedback scorecard for app-1
+    const secretNote = 'INTERNAL-SECRET-BAND-NOTE: Do not expose to candidate.';
+    const createRes = await jsonReq<{ feedback: { id: string; overallScore: number; sharedWithCandidate: boolean } }>(
+      '/api/hr/feedback',
+      {
+        method: 'POST',
+        token: priyaToken,
+        body: {
+          applicationId: 'app-1',
+          roundLabel: 'Design Systems Deep Dive',
+          recommendation: 'Strong Hire',
+          ratings: { technicalDepth: 5, problemSolving: 4, communicationClarity: 5, roleAlignment: 5 },
+          strengths: 'Strong accessibility architecture and token ergonomics.',
+          growthAreas: 'Document migration metrics clearly.',
+          candidateSummary: 'Excellent frontend engineering mastery across the design systems panel.',
+          internalCalibrationNotes: secretNote,
+          sharedWithCandidate: false,
+        },
+      }
+    );
+    assert.equal(createRes.status, 201);
+    assert.equal(createRes.data.feedback.overallScore, 4.8);
+    assert.equal(createRes.data.feedback.sharedWithCandidate, false);
+    const createdId = createRes.data.feedback.id;
+
+    // Candidate does NOT see unshared feedback in workspace
+    const wsBeforeShare = await jsonReq<{
+      hrFeedbacks: Array<{ id: string; internalCalibrationNotes?: string }>;
+    }>('/api/workspace', { token: aaravToken });
+    assert.equal(wsBeforeShare.status, 200);
+    assert.equal(wsBeforeShare.data.hrFeedbacks.some((f) => f.id === createdId), false);
+    for (const item of wsBeforeShare.data.hrFeedbacks) {
+      assert.equal(item.internalCalibrationNotes, undefined);
+    }
+
+    // Priya toggles sharedWithCandidate = true
+    const shareRes = await jsonReq<{ feedback: { id: string; sharedWithCandidate: boolean } }>(
+      `/api/hr/feedback/${createdId}`,
+      {
+        method: 'PATCH',
+        token: priyaToken,
+        body: { sharedWithCandidate: true },
+      }
+    );
+    assert.equal(shareRes.status, 200);
+    assert.equal(shareRes.data.feedback.sharedWithCandidate, true);
+
+    // Candidate now sees constructive summary, STILL without internalCalibrationNotes
+    const wsAfterShare = await jsonReq<{
+      hrFeedbacks: Array<{ id: string; candidateSummary: string; internalCalibrationNotes?: string }>;
+    }>('/api/workspace', { token: aaravToken });
+    assert.equal(wsAfterShare.status, 200);
+    const visibleToCandidate = wsAfterShare.data.hrFeedbacks.find((f) => f.id === createdId);
+    assert.ok(visibleToCandidate);
+    assert.equal(visibleToCandidate.internalCalibrationNotes, undefined);
+    assert.match(visibleToCandidate.candidateSummary, /Excellent frontend engineering mastery/);
+
+    // Aarav submits anonymous hiring process feedback for app-2 (RazorEdge)
+    const procRes = await jsonReq<{ id: string; isAnonymous: boolean; overallExperienceScore: number }>(
+      '/api/applications/app-2/process-feedback',
+      {
+        method: 'POST',
+        token: aaravToken,
+        body: {
+          clarityRating: 5,
+          communicationRating: 4,
+          fairnessRating: 5,
+          comment: 'Well-organized technical prompt and respectful scheduling.',
+          isAnonymous: true,
+        },
+      }
+    );
+    assert.equal(procRes.status, 201);
+    assert.equal(procRes.data.isAnonymous, true);
+    assert.equal(procRes.data.overallExperienceScore, 4.7);
+
+    // Vikram (RazorEdge HR) sees the review with candidate identity strictly anonymized
+    const hrFbRes = await jsonReq<{
+      candidateProcessFeedbacks: Array<{ id: string; candidateId?: string; candidateName: string }>;
+    }>('/api/hr/feedback', { token: vikramToken });
+    assert.equal(hrFbRes.status, 200);
+    const razorProc = hrFbRes.data.candidateProcessFeedbacks.find((p) => p.id === procRes.data.id);
+    assert.ok(razorProc);
+    assert.equal(razorProc.candidateId, undefined);
+    assert.equal(razorProc.candidateName, 'Anonymous Candidate');
+  });
 });
+

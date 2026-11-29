@@ -24,6 +24,7 @@ import {
   filterAndSortJobs,
   getNormalizedStatus,
   sanitizeApplicationForCandidate,
+  sanitizeExternalUrl,
   toApplicationStage,
   toApplicationStatus,
   validateApplicationSubmission,
@@ -34,6 +35,14 @@ import {
   parseStructuredOfferText,
   runOfferIntegrityComparison,
 } from './src/lib/offerIntegrity';
+import {
+  computeOverallFeedbackScore,
+  computeProcessExperienceScore,
+  sanitizeHrFeedbackForCandidate,
+  sanitizeProcessFeedbackForHr,
+  validateHrFeedbackInput,
+  validateProcessFeedbackInput,
+} from './src/lib/hrFeedback';
 import {
   enhanceResumeBulletWithGemini,
   evaluateInterviewAnswerWithGemini,
@@ -50,8 +59,13 @@ import type {
   ApplicationStage,
   ApplicationStatus,
   AppNotification,
+  CandidateProcessFeedback,
+  CandidateProfile,
   ClaimKey,
   EmploymentOffer,
+  FeedbackRecommendation,
+  HrEvaluationFeedback,
+  HrFeedbackRatings,
   InterviewEvaluationTurn,
   InterviewFormat,
   InterviewInvite,
@@ -119,6 +133,71 @@ function verifySessionToken(token: string): SessionPayload | null {
   } catch {
     return null;
   }
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function ensureCandidateProfileForUser(
+  db: ReturnType<typeof getDb>,
+  user: UserAccount
+): CandidateProfile {
+  if (!Array.isArray(db.candidateProfiles)) {
+    db.candidateProfiles = [];
+  }
+  const existing = db.candidateProfiles.find((p) => p.userId === user.id);
+  if (existing) return existing;
+
+  const matchedResume = db.resumes.find((r) => r.candidateId === user.id);
+  const created: CandidateProfile = {
+    userId: user.id,
+    fullName: user.name,
+    email: user.email,
+    phone: matchedResume?.data.phone || '',
+    location: matchedResume?.data.location || 'India',
+    headline: matchedResume?.data.headline || user.title,
+    bio: matchedResume?.data.summary || '',
+    currentRole: matchedResume?.data.experience[0]?.role || '',
+    currentCompany: matchedResume?.data.experience[0]?.company || '',
+    totalExperienceYears: matchedResume?.data.experience.length || 0,
+    noticePeriod: '30 Days',
+    currentCtcLabel: '',
+    expectedCtcLabel: '',
+    workAuthorization: 'India Citizen',
+    preferredLocations: [matchedResume?.data.location || 'Bengaluru', 'Remote'],
+    preferredWorkplaceTypes: ['Hybrid', 'Remote'],
+    preferredEmploymentTypes: ['Full-time'],
+    skills: matchedResume?.data.skills || [],
+    educationSummary: matchedResume?.data.education[0]
+      ? `${matchedResume.data.education[0].degree} · ${matchedResume.data.education[0].institution}`
+      : '',
+    highestDegree: matchedResume?.data.education[0]?.degree || '',
+    graduationYear: matchedResume?.data.education[0]?.year || '',
+    certifications: matchedResume?.data.certifications || [],
+    languages: ['English'],
+    portfolioUrl: '',
+    linkedinUrl: '',
+    githubUrl: '',
+    openToWork: true,
+    visibleToVerifiedHr: true,
+    updatedAt: new Date().toISOString(),
+  };
+  db.candidateProfiles.push(created);
+  return created;
 }
 
 function mapAuditToLedgerEvent(action: string): LedgerBlock['eventType'] | null {
@@ -524,14 +603,57 @@ export function createApiApp() {
     res.json({ token, user, activeRole: targetRole });
   });
 
+  app.post('/api/auth/login', (req, res) => {
+    const { email, password } = req.body as { email?: string; password?: string };
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const rawPassword = String(password || '');
+    if (!cleanEmail.includes('@') || !rawPassword) {
+      res.status(400).json({ error: 'Valid email address and password are required.' });
+      return;
+    }
+
+    const db = getDb();
+    const vault = getVault();
+    const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!user) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+    const storedHash = vault.userPasswords?.[user.id];
+    if (!storedHash) {
+      res.status(401).json({
+        error:
+          'This seeded preview account does not use a password. Use Quick Demo Access below or create a new account.',
+      });
+      return;
+    }
+    if (!verifyPassword(rawPassword, storedHash)) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    const token = signSessionToken({
+      userId: user.id,
+      activeRole: user.primaryRole,
+      exp: Date.now() + 24 * 60 * 60 * 1000,
+    });
+    res.json({ token, user, activeRole: user.primaryRole });
+  });
+
   app.post('/api/auth/register-candidate', (req, res) => {
-    const { name, email, headline } = req.body as {
+    const { name, email, headline, password, location } = req.body as {
       name?: string;
       email?: string;
       headline?: string;
+      password?: string;
+      location?: string;
     };
     if (!name?.trim() || !email?.includes('@')) {
       res.status(400).json({ error: 'Valid full name and email address are required.' });
+      return;
+    }
+    if (typeof password === 'string' && password.length > 0 && password.length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters long.' });
       return;
     }
     const db = getDb();
@@ -542,31 +664,38 @@ export function createApiApp() {
       return;
     }
     const holderKeys = generateEcdsaP256KeyPair();
+    const cleanHeadline = headline?.trim() || 'Software Engineer';
+    const cleanLocation = location?.trim() || 'Bengaluru, India';
     const newUser: UserAccount = {
       id: `user-${Date.now()}`,
       name: name.trim(),
       email: email.trim().toLowerCase(),
-      title: headline?.trim() || 'Candidate · OFRION',
+      title: cleanHeadline,
       avatarUrl: '/src/assets/images/avatar_candidate_aarav_1795928870988.jpg',
       roles: ['candidate'],
       primaryRole: 'candidate',
       holderPublicKeyPem: holderKeys.publicKeyPem,
+      preferredTimeZone: 'Asia/Kolkata',
     };
     db.users.push(newUser);
     vault.holderPrivateKeys[newUser.id] = holderKeys.privateKeyPem;
+    if (password && password.length >= 6) {
+      if (!vault.userPasswords) vault.userPasswords = {};
+      vault.userPasswords[newUser.id] = hashPassword(password);
+    }
     db.resumes.push({
       id: `res-${Date.now()}`,
       candidateId: newUser.id,
       label: 'Primary Resume v1',
       templateId: 'modern-minimal',
-      targetRole: headline?.trim() || 'Software Engineer',
+      targetRole: cleanHeadline,
       updatedAt: new Date().toISOString(),
       data: {
         fullName: newUser.name,
         email: newUser.email,
-        phone: '+91 90000 00000',
-        location: 'Bengaluru, India',
-        headline: headline?.trim() || 'Software Engineer',
+        phone: '',
+        location: cleanLocation,
+        headline: cleanHeadline,
         summary: 'Detail-oriented engineer building reliable web and backend systems.',
         skills: ['TypeScript', 'React', 'Node.js'],
         experience: [],
@@ -576,6 +705,38 @@ export function createApiApp() {
         certifications: [],
         achievements: [],
       },
+    });
+    if (!Array.isArray(db.candidateProfiles)) db.candidateProfiles = [];
+    db.candidateProfiles.push({
+      userId: newUser.id,
+      fullName: newUser.name,
+      email: newUser.email,
+      phone: '',
+      location: cleanLocation,
+      headline: cleanHeadline,
+      bio: '',
+      currentRole: '',
+      currentCompany: '',
+      totalExperienceYears: 0,
+      noticePeriod: '30 Days',
+      currentCtcLabel: '',
+      expectedCtcLabel: '',
+      workAuthorization: 'India Citizen',
+      preferredLocations: [cleanLocation],
+      preferredWorkplaceTypes: ['Hybrid', 'Remote'],
+      preferredEmploymentTypes: ['Full-time'],
+      skills: ['TypeScript', 'React', 'Node.js'],
+      educationSummary: '',
+      highestDegree: '',
+      graduationYear: '',
+      certifications: [],
+      languages: ['English'],
+      portfolioUrl: '',
+      linkedinUrl: '',
+      githubUrl: '',
+      openToWork: true,
+      visibleToVerifiedHr: true,
+      updatedAt: new Date().toISOString(),
     });
     persistAll();
     const token = signSessionToken({
@@ -632,9 +793,19 @@ export function createApiApp() {
         (c) => c.submittedByUserId === user.id
       );
 
+      const candidateProfile = ensureCandidateProfileForUser(db, user);
+      const hrFeedbacks = (db.hrFeedbacks || [])
+        .filter((fb) => fb.candidateId === user.id)
+        .map(sanitizeHrFeedbackForCandidate)
+        .filter((fb): fb is HrEvaluationFeedback => fb !== null);
+      const candidateProcessFeedbacks = (db.candidateProcessFeedbacks || []).filter(
+        (fb) => fb.candidateId === user.id
+      );
+
       res.json({
         role,
         user,
+        candidateProfile,
         resumes,
         resumeSnapshots,
         atsReports,
@@ -646,6 +817,8 @@ export function createApiApp() {
         interviewInvites,
         applicationMessages,
         notifications,
+        hrFeedbacks,
+        candidateProcessFeedbacks,
         offers,
         credentials,
         proofRequests,
@@ -699,11 +872,34 @@ export function createApiApp() {
 
       const candidateDirectory = db.users
         .filter((u) => u.roles.includes('candidate'))
-        .map((u) => ({ id: u.id, name: u.name, email: u.email, title: u.title }));
+        .map((u) => {
+          const prof = ensureCandidateProfileForUser(db, u);
+          const appliedToOrg = applications.some((a) => a.candidateId === u.id);
+          if (!appliedToOrg && (!prof.visibleToVerifiedHr || org?.status !== 'verified')) {
+            return null;
+          }
+          return {
+            id: u.id,
+            name: prof.fullName || u.name,
+            email: prof.email || u.email,
+            title: prof.headline || u.title,
+            location: prof.location,
+            totalExperienceYears: prof.totalExperienceYears,
+            noticePeriod: prof.noticePeriod,
+            skills: prof.skills,
+            openToWork: prof.openToWork,
+            appliedToOrg,
+          };
+        })
+        .filter(Boolean);
 
       const interviewSessions = db.interviewSessions.filter((s) =>
         jobs.some((j) => j.id === s.jobId) || s.mode === 'hr_evaluated'
       );
+      const hrFeedbacks = (db.hrFeedbacks || []).filter((fb) => fb.organizationId === orgId);
+      const candidateProcessFeedbacks = (db.candidateProcessFeedbacks || [])
+        .filter((fb) => fb.organizationId === orgId)
+        .map(sanitizeProcessFeedbackForHr);
 
       res.json({
         role,
@@ -716,6 +912,8 @@ export function createApiApp() {
         interviewInvites,
         applicationMessages,
         notifications,
+        hrFeedbacks,
+        candidateProcessFeedbacks,
         resumeSnapshots,
         offers,
         integrityCases,
@@ -805,6 +1003,163 @@ export function createApiApp() {
       transparencyMetrics: buildTransparencyMetrics(db),
     });
   });
+
+  // ==========================================
+  // CANDIDATE PROFILE & HR PROFILE ACCESS
+  // ==========================================
+
+  app.get('/api/candidate/profile', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const profile = ensureCandidateProfileForUser(db, req.authUser!);
+    res.json(profile);
+  });
+
+  app.put('/api/candidate/profile', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const profile = ensureCandidateProfileForUser(db, user);
+    const body = req.body as Partial<CandidateProfile>;
+
+    const fullName = String(body.fullName ?? profile.fullName).trim();
+    if (!fullName) {
+      res.status(400).json({ error: 'Full name is required.' });
+      return;
+    }
+
+    const urlChecks: { field: string; val: string }[] = [
+      { field: 'Portfolio URL', val: String(body.portfolioUrl ?? profile.portfolioUrl) },
+      { field: 'LinkedIn URL', val: String(body.linkedinUrl ?? profile.linkedinUrl) },
+      { field: 'GitHub URL', val: String(body.githubUrl ?? profile.githubUrl) },
+    ];
+    const cleanUrls: string[] = [];
+    for (const chk of urlChecks) {
+      const check = sanitizeExternalUrl(chk.val);
+      if (!check.valid) {
+        res.status(400).json({ error: `${chk.field}: ${check.error}` });
+        return;
+      }
+      cleanUrls.push(check.value);
+    }
+
+    const toStringArray = (val: unknown, fallback: string[]) =>
+      Array.isArray(val)
+        ? val.map((x) => String(x || '').trim()).filter(Boolean)
+        : fallback;
+
+    const expYears = Number(body.totalExperienceYears ?? profile.totalExperienceYears);
+
+    Object.assign(profile, {
+      fullName,
+      phone: String(body.phone ?? profile.phone).trim(),
+      location: String(body.location ?? profile.location).trim(),
+      headline: String(body.headline ?? profile.headline).trim(),
+      bio: String(body.bio ?? profile.bio).trim(),
+      currentRole: String(body.currentRole ?? profile.currentRole).trim(),
+      currentCompany: String(body.currentCompany ?? profile.currentCompany).trim(),
+      totalExperienceYears: Number.isFinite(expYears) && expYears >= 0 ? Math.min(50, expYears) : profile.totalExperienceYears,
+      noticePeriod: String(body.noticePeriod ?? profile.noticePeriod).trim(),
+      currentCtcLabel: String(body.currentCtcLabel ?? profile.currentCtcLabel).trim(),
+      expectedCtcLabel: String(body.expectedCtcLabel ?? profile.expectedCtcLabel).trim(),
+      workAuthorization: String(body.workAuthorization ?? profile.workAuthorization).trim(),
+      preferredLocations: toStringArray(body.preferredLocations, profile.preferredLocations),
+      preferredWorkplaceTypes: Array.isArray(body.preferredWorkplaceTypes)
+        ? body.preferredWorkplaceTypes.filter((w): w is WorkplaceType =>
+            ['Remote', 'Hybrid', 'On-site'].includes(w)
+          )
+        : profile.preferredWorkplaceTypes,
+      preferredEmploymentTypes: Array.isArray(body.preferredEmploymentTypes)
+        ? body.preferredEmploymentTypes.filter(
+            (e): e is CandidateProfile['preferredEmploymentTypes'][number] =>
+              ['Full-time', 'Part-time', 'Internship', 'Contract'].includes(e)
+          )
+        : profile.preferredEmploymentTypes,
+      skills: toStringArray(body.skills, profile.skills),
+      educationSummary: String(body.educationSummary ?? profile.educationSummary).trim(),
+      highestDegree: String(body.highestDegree ?? profile.highestDegree).trim(),
+      graduationYear: String(body.graduationYear ?? profile.graduationYear).trim(),
+      certifications: toStringArray(body.certifications, profile.certifications),
+      languages: toStringArray(body.languages, profile.languages),
+      portfolioUrl: cleanUrls[0],
+      linkedinUrl: cleanUrls[1],
+      githubUrl: cleanUrls[2],
+      openToWork: typeof body.openToWork === 'boolean' ? body.openToWork : profile.openToWork,
+      visibleToVerifiedHr:
+        typeof body.visibleToVerifiedHr === 'boolean'
+          ? body.visibleToVerifiedHr
+          : profile.visibleToVerifiedHr,
+      updatedAt: new Date().toISOString(),
+    });
+
+    user.name = profile.fullName;
+    if (profile.headline) {
+      user.title = profile.headline;
+    }
+
+    persistAll();
+    res.json({ profile, user });
+  });
+
+  app.get(
+    '/api/hr/candidates/:candidateId/profile',
+    requireAuth,
+    requireRole(['hr', 'company_admin']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      const hrUser = req.authUser!;
+      const org = db.organizations.find((o) => o.id === hrUser.organizationId);
+      const targetUser = db.users.find(
+        (u) => u.id === req.params.candidateId && u.roles.includes('candidate')
+      );
+      if (!targetUser) {
+        res.status(404).json({ error: 'Candidate profile not found.' });
+        return;
+      }
+
+      const profile = ensureCandidateProfileForUser(db, targetUser);
+      const applicationsAtOrg = db.applications
+        .filter(
+          (a) => a.candidateId === targetUser.id && a.organizationId === hrUser.organizationId
+        )
+        .map((a) => ({
+          id: a.id,
+          jobId: a.jobId,
+          jobTitle: a.jobTitle,
+          stage: a.stage,
+          applicationStatus: getNormalizedStatus(a),
+          atsMatchScore: a.atsMatchScore,
+          submittedAt: a.submittedAt || a.createdAt,
+        }));
+
+      const hasAppliedAtOrg = applicationsAtOrg.length > 0;
+      const isDiscoverableToVerifiedHr =
+        org?.status === 'verified' && profile.visibleToVerifiedHr;
+
+      if (!hasAppliedAtOrg && !isDiscoverableToVerifiedHr) {
+        res.status(403).json({
+          error:
+            'Candidate profile is private and only accessible after an application or verified directory opt-in.',
+        });
+        return;
+      }
+
+      const resumesSummary = db.resumes
+        .filter((r) => r.candidateId === targetUser.id)
+        .map((r) => ({
+          id: r.id,
+          label: r.label,
+          targetRole: r.targetRole,
+          updatedAt: r.updatedAt,
+          skillsCount: r.data.skills.length,
+        }));
+
+      res.json({
+        profile,
+        avatarUrl: targetUser.avatarUrl,
+        applicationsAtOrg,
+        resumesSummary,
+      });
+    }
+  );
 
   // ==========================================
   // CANDIDATE CAREER STUDIO, ATS & INTERVIEW
@@ -1712,6 +2067,106 @@ export function createApiApp() {
     res.status(201).json(msg);
   });
 
+  app.post('/api/applications/:applicationId/process-feedback', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const appRecord = db.applications.find(
+      (a) => a.id === req.params.applicationId && a.candidateId === user.id
+    );
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+    const {
+      clarityRating,
+      communicationRating,
+      fairnessRating,
+      comment,
+      isAnonymous,
+    } = req.body as {
+      clarityRating?: number;
+      communicationRating?: number;
+      fairnessRating?: number;
+      comment?: string;
+      isAnonymous?: boolean;
+    };
+
+    const validation = validateProcessFeedbackInput({
+      clarityRating,
+      communicationRating,
+      fairnessRating,
+      comment,
+    });
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    if (!Array.isArray(db.candidateProcessFeedbacks)) {
+      db.candidateProcessFeedbacks = [];
+    }
+
+    const nowIso = new Date().toISOString();
+    const overallExperienceScore = computeProcessExperienceScore(
+      clarityRating!,
+      communicationRating!,
+      fairnessRating!
+    );
+    const existing = db.candidateProcessFeedbacks.find(
+      (item) => item.applicationId === appRecord.id && item.candidateId === user.id
+    );
+
+    let saved: CandidateProcessFeedback;
+    if (existing) {
+      existing.clarityRating = clarityRating!;
+      existing.communicationRating = communicationRating!;
+      existing.fairnessRating = fairnessRating!;
+      existing.overallExperienceScore = overallExperienceScore;
+      existing.comment = comment!.trim();
+      existing.isAnonymous = Boolean(isAnonymous);
+      existing.createdAt = nowIso;
+      saved = existing;
+    } else {
+      saved = {
+        id: `cpfb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        applicationId: appRecord.id,
+        jobId: appRecord.jobId,
+        jobTitle: appRecord.jobTitle,
+        organizationId: appRecord.organizationId,
+        organizationName: appRecord.organizationName,
+        candidateId: user.id,
+        candidateName: user.name,
+        clarityRating: clarityRating!,
+        communicationRating: communicationRating!,
+        fairnessRating: fairnessRating!,
+        overallExperienceScore,
+        comment: comment!.trim(),
+        isAnonymous: Boolean(isAnonymous),
+        createdAt: nowIso,
+      };
+      db.candidateProcessFeedbacks.unshift(saved);
+    }
+
+    const hrRecipient = db.users.find(
+      (u) => u.organizationId === appRecord.organizationId && u.roles.includes('hr')
+    );
+    if (hrRecipient) {
+      const displayActor = Boolean(isAnonymous) ? 'Anonymous Candidate' : user.name;
+      createNotificationSafe(db, {
+        recipientId: hrRecipient.id,
+        category: 'recruiter_messages',
+        title: `Hiring experience feedback · ${appRecord.jobTitle}`,
+        description: `${displayActor} rated the recruitment process ${overallExperienceScore}/5.`,
+        relatedApplicationId: appRecord.id,
+        relatedJobId: appRecord.jobId,
+        actionRoute: 'feedback',
+      });
+    }
+
+    persistAll();
+    res.status(201).json(saved);
+  });
+
   // Stage 6: Candidate-Private Job Fit Intelligence
   app.post('/api/jobs/:jobId/fit-analysis', requireAuth, requireRole(['candidate']), async (req: AuthedRequest, res) => {
     const db = getDb();
@@ -2535,6 +2990,230 @@ export function createApiApp() {
 
     persistAll();
     res.status(201).json({ message: msg, event: ev });
+  });
+
+  // HR Structured Feedback & Candidate Experience Reviews
+  app.get('/api/hr/feedback', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const orgId = user.organizationId!;
+    const hrFeedbacks = (db.hrFeedbacks || []).filter((fb) => fb.organizationId === orgId);
+    const candidateProcessFeedbacks = (db.candidateProcessFeedbacks || [])
+      .filter((fb) => fb.organizationId === orgId)
+      .map(sanitizeProcessFeedbackForHr);
+
+    res.json({ hrFeedbacks, candidateProcessFeedbacks });
+  });
+
+  app.post('/api/hr/feedback', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const body = req.body as {
+      applicationId?: string;
+      roundLabel?: string;
+      recommendation?: FeedbackRecommendation;
+      ratings?: HrFeedbackRatings;
+      strengths?: string;
+      growthAreas?: string;
+      candidateSummary?: string;
+      internalCalibrationNotes?: string;
+      sharedWithCandidate?: boolean;
+    };
+
+    const validation = validateHrFeedbackInput(body);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const appRecord = db.applications.find((a) => a.id === body.applicationId);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Candidate application not found.' });
+      return;
+    }
+    if (appRecord.organizationId !== user.organizationId) {
+      res.status(403).json({
+        error: 'Access denied: you can only submit structured feedback for applications in your organization.',
+      });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const ratings: HrFeedbackRatings = {
+      technicalDepth: body.ratings!.technicalDepth,
+      problemSolving: body.ratings!.problemSolving,
+      communicationClarity: body.ratings!.communicationClarity,
+      roleAlignment: body.ratings!.roleAlignment,
+    };
+    const sharedWithCandidate = Boolean(body.sharedWithCandidate);
+    const created: HrEvaluationFeedback = {
+      id: `hrfb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      applicationId: appRecord.id,
+      jobId: appRecord.jobId,
+      jobTitle: appRecord.jobTitle,
+      organizationId: appRecord.organizationId,
+      organizationName: appRecord.organizationName,
+      candidateId: appRecord.candidateId,
+      candidateName: appRecord.candidateName,
+      reviewerId: user.id,
+      reviewerName: user.name,
+      roundLabel: body.roundLabel!.trim(),
+      recommendation: body.recommendation!,
+      ratings,
+      overallScore: computeOverallFeedbackScore(ratings),
+      strengths: body.strengths!.trim(),
+      growthAreas: (body.growthAreas || '').trim() || 'None noted for this round.',
+      candidateSummary: body.candidateSummary!.trim(),
+      internalCalibrationNotes: body.internalCalibrationNotes?.trim() || undefined,
+      sharedWithCandidate,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (!Array.isArray(db.hrFeedbacks)) db.hrFeedbacks = [];
+    db.hrFeedbacks.unshift(created);
+
+    let event: ApplicationEvent | null = null;
+    if (sharedWithCandidate) {
+      event = appendApplicationEvent(db, {
+        applicationId: appRecord.id,
+        candidateId: appRecord.candidateId,
+        organizationId: appRecord.organizationId,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: req.activeRole!,
+        eventType: 'message_sent',
+        candidateVisibleMessage: `Constructive evaluation feedback shared for "${created.roundLabel}" by ${user.name}.`,
+        createdAt: nowIso,
+      });
+
+      createNotificationSafe(db, {
+        recipientId: appRecord.candidateId,
+        category: 'application_updates',
+        title: `Interview feedback shared · ${appRecord.organizationName}`,
+        description: `${user.name} shared constructive feedback for ${created.roundLabel} (${appRecord.jobTitle}).`,
+        relatedApplicationId: appRecord.id,
+        relatedJobId: appRecord.jobId,
+        actionRoute: 'applications',
+      });
+    }
+
+    db.auditEvents.unshift({
+      id: `aud-${Date.now()}`,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: req.activeRole!,
+      action: 'HR_FEEDBACK_RECORDED',
+      resourceType: 'application',
+      resourceId: appRecord.id,
+      detail: `Submitted ${created.roundLabel} scorecard (${created.recommendation}, ${created.overallScore}/5) · shared=${sharedWithCandidate}.`,
+      timestamp: nowIso,
+    });
+
+    persistAll();
+    res.status(201).json({ feedback: created, event });
+  });
+
+  app.patch('/api/hr/feedback/:feedbackId', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const existing = (db.hrFeedbacks || []).find((f) => f.id === req.params.feedbackId);
+    if (!existing) {
+      res.status(404).json({ error: 'Feedback scorecard not found.' });
+      return;
+    }
+    if (existing.organizationId !== user.organizationId) {
+      res.status(403).json({
+        error: 'Access denied: scorecard belongs to another organization.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      roundLabel?: string;
+      recommendation?: FeedbackRecommendation;
+      ratings?: HrFeedbackRatings;
+      strengths?: string;
+      growthAreas?: string;
+      candidateSummary?: string;
+      internalCalibrationNotes?: string;
+      sharedWithCandidate?: boolean;
+    };
+
+    const nextCandidate = {
+      applicationId: existing.applicationId,
+      roundLabel: body.roundLabel ?? existing.roundLabel,
+      recommendation: body.recommendation ?? existing.recommendation,
+      ratings: body.ratings ?? existing.ratings,
+      strengths: body.strengths ?? existing.strengths,
+      growthAreas: body.growthAreas ?? existing.growthAreas,
+      candidateSummary: body.candidateSummary ?? existing.candidateSummary,
+    };
+    const validation = validateHrFeedbackInput(nextCandidate);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const wasShared = existing.sharedWithCandidate;
+    const nowIso = new Date().toISOString();
+    existing.roundLabel = nextCandidate.roundLabel.trim();
+    existing.recommendation = nextCandidate.recommendation;
+    existing.ratings = { ...nextCandidate.ratings };
+    existing.overallScore = computeOverallFeedbackScore(nextCandidate.ratings);
+    existing.strengths = nextCandidate.strengths.trim();
+    existing.growthAreas = (nextCandidate.growthAreas || '').trim() || 'None noted.';
+    existing.candidateSummary = nextCandidate.candidateSummary.trim();
+    if (body.internalCalibrationNotes !== undefined) {
+      existing.internalCalibrationNotes = body.internalCalibrationNotes.trim() || undefined;
+    }
+    if (body.sharedWithCandidate !== undefined) {
+      existing.sharedWithCandidate = Boolean(body.sharedWithCandidate);
+    }
+    existing.updatedAt = nowIso;
+
+    let event: ApplicationEvent | null = null;
+    if (!wasShared && existing.sharedWithCandidate) {
+      event = appendApplicationEvent(db, {
+        applicationId: existing.applicationId,
+        candidateId: existing.candidateId,
+        organizationId: existing.organizationId,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: req.activeRole!,
+        eventType: 'message_sent',
+        candidateVisibleMessage: `Constructive evaluation feedback shared for "${existing.roundLabel}" by ${user.name}.`,
+        createdAt: nowIso,
+      });
+
+      createNotificationSafe(db, {
+        recipientId: existing.candidateId,
+        category: 'application_updates',
+        title: `Interview feedback shared · ${existing.organizationName}`,
+        description: `${user.name} shared constructive feedback for ${existing.roundLabel} (${existing.jobTitle}).`,
+        relatedApplicationId: existing.applicationId,
+        relatedJobId: existing.jobId,
+        actionRoute: 'applications',
+      });
+    }
+
+    persistAll();
+    res.json({ feedback: existing, event });
   });
 
   // ==========================================

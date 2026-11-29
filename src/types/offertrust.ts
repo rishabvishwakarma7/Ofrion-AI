@@ -95,6 +95,38 @@ export interface UserAccount {
   preferredTimeZone?: string;
 }
 
+export interface CandidateProfile {
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  location: string;
+  headline: string;
+  bio: string;
+  currentRole: string;
+  currentCompany: string;
+  totalExperienceYears: number;
+  noticePeriod: string;
+  currentCtcLabel: string;
+  expectedCtcLabel: string;
+  workAuthorization: string;
+  preferredLocations: string[];
+  preferredWorkplaceTypes: WorkplaceType[];
+  preferredEmploymentTypes: ('Full-time' | 'Part-time' | 'Internship' | 'Contract')[];
+  skills: string[];
+  educationSummary: string;
+  highestDegree: string;
+  graduationYear: string;
+  certifications: string[];
+  languages: string[];
+  portfolioUrl: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  openToWork: boolean;
+  visibleToVerifiedHr: boolean;
+  updatedAt: string;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -734,3 +766,53 @@ export interface RecruitmentTrendMetrics {
   campusPlacementReadinessPct: number;
 }
 
+export type FeedbackRecommendation = 'Strong Hire' | 'Hire' | 'Hold' | 'No Hire';
+
+export interface HrFeedbackRatings {
+  technicalDepth: number; // 1..5
+  problemSolving: number; // 1..5
+  communicationClarity: number; // 1..5
+  roleAlignment: number; // 1..5
+}
+
+export interface HrEvaluationFeedback {
+  id: string;
+  applicationId: string;
+  jobId: string;
+  jobTitle: string;
+  organizationId: string;
+  organizationName: string;
+  candidateId: string;
+  candidateName: string;
+  reviewerId: string;
+  reviewerName: string;
+  roundLabel: string;
+  recommendation: FeedbackRecommendation;
+  ratings: HrFeedbackRatings;
+  overallScore: number; // 1.0 .. 5.0 (1 decimal)
+  strengths: string;
+  growthAreas: string;
+  candidateSummary: string;
+  internalCalibrationNotes?: string;
+  sharedWithCandidate: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CandidateProcessFeedback {
+  id: string;
+  applicationId: string;
+  jobId: string;
+  jobTitle: string;
+  organizationId: string;
+  organizationName: string;
+  candidateId?: string;
+  candidateName: string;
+  clarityRating: number; // 1..5
+  communicationRating: number; // 1..5
+  fairnessRating: number; // 1..5
+  overallExperienceScore: number; // 1.0 .. 5.0
+  comment: string;
+  isAnonymous: boolean;
+  createdAt: string;
+}

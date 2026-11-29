@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
+import { AlertCircle, ArrowRight, Search } from 'lucide-react';
 
 export interface HeroTile {
   label: string;
@@ -13,6 +13,11 @@ interface RoleHeroBannerProps {
   commandPlaceholder: string;
   quickChips: { label: string; tab: string }[];
   tiles: HeroTile[];
+  highlightCallout?: {
+    title: string;
+    actionLabel: string;
+    tab: string;
+  } | null;
   onNavigate: (tab: string) => void;
 }
 
@@ -22,6 +27,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
   commandPlaceholder,
   quickChips,
   tiles,
+  highlightCallout,
   onNavigate,
 }) => {
   const [query, setQuery] = useState('');
@@ -52,21 +58,21 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
   };
 
   return (
-    <section className="nova-hero-banner rounded-2xl p-6 text-white">
+    <section className="glass-hero rounded-2xl p-6 sm:p-7 space-y-5">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-center">
         <div className="xl:col-span-7 space-y-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-display text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-display text-slate-900">
               {greeting}, {firstName}
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-200">{subtitle}</p>
+            <p className="mt-1 text-xs sm:text-sm text-slate-600">{subtitle}</p>
           </div>
 
           <form
             onSubmit={handleCommand}
-            className="flex items-center gap-2 rounded-xl bg-white/95 p-1.5 shadow-sm max-w-xl"
+            className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 p-1.5 max-w-xl"
           >
-            <Search className="h-4 w-4 text-slate-500 ml-2 shrink-0" aria-hidden="true" />
+            <Search className="h-4 w-4 text-slate-400 ml-2 shrink-0" aria-hidden="true" />
             <label htmlFor="role-hero-command" className="sr-only">
               Quick command or jump to workspace section
             </label>
@@ -80,7 +86,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
             />
             <button
               type="submit"
-              className="rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-lg bg-[#1e3a6e] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#162d57] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Go →
             </button>
@@ -92,7 +98,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
                 key={chip.label}
                 type="button"
                 onClick={() => onNavigate(chip.tab)}
-                className="rounded-lg border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-slate-100 hover:bg-white/18 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="rounded-lg border border-slate-200/80 bg-white/75 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-white hover:text-[#1e3a6e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {chip.label}
               </button>
@@ -100,7 +106,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
           </div>
         </div>
 
-        <div className="xl:col-span-5 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-4 gap-2.5">
+        <div className="xl:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {tiles.map((tile) => {
             const Icon = tile.icon;
             return (
@@ -108,10 +114,10 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
                 key={tile.label}
                 type="button"
                 onClick={() => onNavigate(tile.tab)}
-                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-4 text-center hover:bg-white/18 transition-colors cursor-pointer backdrop-blur-md"
+                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200/75 bg-white/70 px-3 py-4 text-center hover:bg-white hover:border-[#1e3a6e]/30 transition-colors cursor-pointer backdrop-blur-md"
               >
-                <Icon className="h-5 w-5 text-slate-100 shrink-0" aria-hidden="true" />
-                <span className="text-xs font-medium text-slate-100 whitespace-nowrap truncate max-w-full">
+                <Icon className="h-5 w-5 text-[#1e3a6e] shrink-0" aria-hidden="true" />
+                <span className="text-xs font-medium text-slate-800 whitespace-nowrap truncate max-w-full">
                   {tile.label}
                 </span>
               </button>
@@ -119,6 +125,22 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
           })}
         </div>
       </div>
+
+      {highlightCallout && (
+        <div className="glass-highlight rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-800 min-w-0">
+            <AlertCircle className="h-4 w-4 text-[#1e3a6e] shrink-0" aria-hidden="true" />
+            <span>{highlightCallout.title}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate(highlightCallout.tab)}
+            className="rounded-lg bg-[#1e3a6e] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#162d57] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {highlightCallout.actionLabel}
+          </button>
+        </div>
+      )}
     </section>
   );
 };
@@ -147,7 +169,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = ({
       ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
       : accent === 'amber'
       ? 'bg-amber-50 text-amber-700 border-amber-200/70'
-      : 'bg-slate-100 text-slate-700 border-slate-200/80';
+      : 'bg-white/90 text-[#1e3a6e] border-slate-200/80';
 
   const valueTone =
     accent === 'emerald'
@@ -283,7 +305,7 @@ export const RoleActionAndTimeline: React.FC<{
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-200/60">
             {attentionItems.map((item) => (
               <div
                 key={item.id}
@@ -296,7 +318,11 @@ export const RoleActionAndTimeline: React.FC<{
                 <button
                   type="button"
                   onClick={() => onNavigate(item.tab)}
-                  className="self-start sm:self-center rounded-lg border border-slate-200 bg-white/90 px-3.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className={`self-start sm:self-center rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    item.urgency === 'high'
+                      ? 'bg-[#1e3a6e] text-white hover:bg-[#162d57]'
+                      : 'border border-slate-200 bg-white/90 text-slate-800 hover:bg-white'
+                  }`}
                 >
                   {item.actionLabel}
                 </button>
@@ -311,29 +337,26 @@ export const RoleActionAndTimeline: React.FC<{
             <button
               type="button"
               onClick={() => onNavigate(timelineLinkTab)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#1e3a6e] hover:underline whitespace-nowrap cursor-pointer"
             >
               <span>{timelineLinkLabel}</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-200/60">
             {timelineItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-3.5 rounded-xl border border-slate-200/70 bg-white/75 p-3"
-              >
-                <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-800">
-                  <span className="text-[10px] font-semibold uppercase leading-none">
+              <div key={item.id} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
+                <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-white/90 border border-slate-200/80 text-slate-800">
+                  <span className="text-[10px] font-semibold uppercase leading-none text-slate-500">
                     {item.badgeTop}
                   </span>
-                  <span className="mt-0.5 text-sm font-bold leading-none tabular-nums">
+                  <span className="mt-0.5 text-xs font-bold leading-none tabular-nums">
                     {item.badgeBottom}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{item.title}</p>
+                  <p className="text-sm font-medium text-slate-900 truncate">{item.title}</p>
                   <p className="mt-0.5 text-xs text-slate-500 truncate">{item.meta}</p>
                 </div>
               </div>
@@ -351,9 +374,9 @@ export const RoleActionAndTimeline: React.FC<{
               key={qa.label}
               type="button"
               onClick={() => onNavigate(qa.tab)}
-              className="glass-panel rounded-2xl p-4 text-left hover:border-slate-300 transition-colors cursor-pointer flex items-center gap-3.5"
+              className="glass-panel rounded-2xl p-4 text-left hover:border-[#1e3a6e]/30 transition-colors cursor-pointer flex items-center gap-3.5"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 border border-slate-200/80 text-slate-700">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/90 border border-slate-200/80 text-[#1e3a6e]">
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">

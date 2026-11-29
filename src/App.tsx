@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
+import { AuthScreen } from './components/AuthScreen';
 import { WorkspaceShell, type PersonaOption } from './components/WorkspaceShell';
 import { ApplicationDetailsView } from './components/candidate/ApplicationDetailsView';
 import { AtsAnalyzer } from './components/candidate/AtsAnalyzer';
 import { CandidateDashboard } from './components/candidate/CandidateDashboard';
+import { CandidateProfileView } from './components/candidate/CandidateProfileView';
 import { CareerStudio } from './components/candidate/CareerStudio';
 import { FindJobsView } from './components/candidate/FindJobsView';
 import { InterviewCoach } from './components/candidate/InterviewCoach';
@@ -16,7 +18,12 @@ import { MyApplicationsView } from './components/candidate/MyApplicationsView';
 import { OfferPassportWallet } from './components/candidate/OfferPassportWallet';
 import { SavedJobsView } from './components/candidate/SavedJobsView';
 import { SmartApplyWizard } from './components/candidate/SmartApplyWizard';
+import {
+  HrCandidateDirectoryView,
+  type HrDirectoryCandidate,
+} from './components/hr/CandidateProfileDrawer';
 import { HrDashboard } from './components/hr/HrDashboard';
+import { HrFeedbackConsole } from './components/hr/HrFeedbackConsole';
 import { HrOffersConsole } from './components/hr/HrOffersConsole';
 import { HrPipeline } from './components/hr/HrPipeline';
 import { OfferIntegrityConsole } from './components/hr/OfferIntegrityConsole';
@@ -37,8 +44,11 @@ import type {
   AppNotification,
   AtsAnalysisReport,
   AuditEvent,
+  CandidateProcessFeedback,
+  CandidateProfile,
   EmploymentOffer,
   FraudReport,
+  HrEvaluationFeedback,
   InterviewInvite,
   InterviewSession,
   IssuerAuthorization,
@@ -74,6 +84,7 @@ interface BootstrapData {
 interface WorkspacePayload {
   role: PortalRole;
   user: UserAccount;
+  candidateProfile?: CandidateProfile;
   resumes?: ResumeVersion[];
   atsReports?: AtsAnalysisReport[];
   interviewSessions?: InterviewSession[];
@@ -85,6 +96,8 @@ interface WorkspacePayload {
   interviewInvites?: InterviewInvite[];
   applicationMessages?: ApplicationMessage[];
   notifications?: AppNotification[];
+  hrFeedbacks?: HrEvaluationFeedback[];
+  candidateProcessFeedbacks?: CandidateProcessFeedback[];
   offers?: EmploymentOffer[];
   credentials?: SignedOfferCredential[];
   proofRequests?: OfferProofRequest[];
@@ -93,7 +106,7 @@ interface WorkspacePayload {
   integrityCases?: OfferIntegrityCase[];
   organization?: Organization;
   organizations?: Organization[];
-  candidateDirectory?: { id: string; name: string; email: string; title: string }[];
+  candidateDirectory?: HrDirectoryCandidate[];
   issuerAuthorizations?: IssuerAuthorization[];
   publicSigningKeys?: PublicSigningKey[];
   verificationEventsCount?: number;
@@ -122,6 +135,7 @@ const DEFAULT_TAB_BY_ROLE: Record<PortalRole, string> = {
 export default function App() {
   const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
   const [workspace, setWorkspace] = useState<WorkspacePayload | null>(null);
+  const [authMode, setAuthMode] = useState<'signin' | 'register' | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +179,7 @@ export default function App() {
       setMemorySessionToken(authRes.token);
       const ws = await apiRequest<WorkspacePayload>('/api/workspace');
       setWorkspace(ws);
+      setAuthMode(null);
       setActiveTab(DEFAULT_TAB_BY_ROLE[ws.role]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load workspace.');
@@ -173,25 +188,46 @@ export default function App() {
     }
   }, []);
 
-  const handleRegisterCandidate = async (
-    name: string,
-    email: string,
-    headline: string
-  ) => {
+  const handleLogin = async (email: string, password: string) => {
+    const authRes = await apiRequest<{
+      token: string;
+      user: UserAccount;
+      activeRole: PortalRole;
+    }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    setMemorySessionToken(authRes.token);
+    await loadBootstrap();
+    const ws = await apiRequest<WorkspacePayload>('/api/workspace');
+    setWorkspace(ws);
+    setAuthMode(null);
+    clearSubViews();
+    setActiveTab(DEFAULT_TAB_BY_ROLE[ws.role]);
+  };
+
+  const handleRegisterCandidate = async (params: {
+    name: string;
+    email: string;
+    headline: string;
+    password?: string;
+    location?: string;
+  }) => {
     const authRes = await apiRequest<{
       token: string;
       user: UserAccount;
       activeRole: PortalRole;
     }>('/api/auth/register-candidate', {
       method: 'POST',
-      body: JSON.stringify({ name, email, headline }),
+      body: JSON.stringify(params),
     });
     setMemorySessionToken(authRes.token);
     await loadBootstrap();
     const ws = await apiRequest<WorkspacePayload>('/api/workspace');
     setWorkspace(ws);
+    setAuthMode(null);
     clearSubViews();
-    setActiveTab('career-studio');
+    setActiveTab('my-profile');
   };
 
   useEffect(() => {
@@ -200,6 +236,14 @@ export default function App() {
       try {
         await loadBootstrap();
         const params = new URLSearchParams(window.location.search);
+        if (params.get('view') === 'login' && mounted) {
+          setAuthMode('signin');
+          return;
+        }
+        if (params.get('view') === 'register' && mounted) {
+          setAuthMode('register');
+          return;
+        }
         if (params.get('autostart') === '1' && mounted) {
           await enterWorkspace('user-aarav', 'candidate');
           return;
@@ -229,6 +273,18 @@ export default function App() {
   }
 
   if (!workspace) {
+    if (authMode) {
+      return (
+        <AuthScreen
+          initialTab={authMode}
+          onLogin={handleLogin}
+          onRegisterCandidate={handleRegisterCandidate}
+          onQuickDemoEnter={enterWorkspace}
+          onBackToLanding={() => setAuthMode(null)}
+        />
+      );
+    }
+
     return (
       <>
         {error && (
@@ -239,7 +295,10 @@ export default function App() {
         <LandingPage
           bootstrap={bootstrap}
           onEnterWorkspace={enterWorkspace}
-          onRegisterCandidate={handleRegisterCandidate}
+          onOpenAuth={(tab = 'signin') => setAuthMode(tab)}
+          onRegisterCandidate={(name, email, headline) =>
+            handleRegisterCandidate({ name, email, headline })
+          }
         />
       </>
     );
@@ -334,7 +393,15 @@ export default function App() {
       onExitToLanding={() => {
         setMemorySessionToken(null);
         setWorkspace(null);
+        setAuthMode(null);
         clearSubViews();
+        void loadBootstrap();
+      }}
+      onOpenSignIn={() => {
+        setMemorySessionToken(null);
+        setWorkspace(null);
+        clearSubViews();
+        setAuthMode('signin');
         void loadBootstrap();
       }}
     >
@@ -350,6 +417,7 @@ export default function App() {
           {activeTab === 'dashboard' && (
             <CandidateDashboard
               user={workspace.user}
+              candidateProfile={workspace.candidateProfile}
               resumes={workspace.resumes || []}
               atsReports={workspace.atsReports || []}
               interviewSessions={workspace.interviewSessions || []}
@@ -366,6 +434,19 @@ export default function App() {
               onViewJob={openJobDetails}
               onViewApplication={openApplicationDetails}
               onOpenCoach={openCoachWithRole}
+            />
+          )}
+
+          {activeTab === 'my-profile' && workspace.candidateProfile && (
+            <CandidateProfileView
+              profile={workspace.candidateProfile}
+              onProfileSaved={(savedProfile, updatedUser) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  candidateProfile: savedProfile,
+                  user: updatedUser ? { ...prev.user, ...updatedUser } : prev.user,
+                }))
+              }
             />
           )}
 
@@ -426,6 +507,12 @@ export default function App() {
                   events={workspace.applicationEvents || []}
                   messages={workspace.applicationMessages || []}
                   interviews={candidateInterviews}
+                  hrFeedbacks={workspace.hrFeedbacks || []}
+                  processFeedback={
+                    (workspace.candidateProcessFeedbacks || []).find(
+                      (pf) => pf.applicationId === activeApplication.id
+                    ) || null
+                  }
                   timeZone={candidateTimeZone}
                   onBack={() => setSelectedApplicationId(null)}
                   onWithdrawn={(updatedApp, event) =>
@@ -446,6 +533,17 @@ export default function App() {
                     updateWorkspace((prev) => ({
                       ...prev,
                       applicationMessages: [...(prev.applicationMessages || []), msg],
+                    }))
+                  }
+                  onProcessFeedbackSaved={(saved) =>
+                    updateWorkspace((prev) => ({
+                      ...prev,
+                      candidateProcessFeedbacks: [
+                        saved,
+                        ...(prev.candidateProcessFeedbacks || []).filter(
+                          (item) => item.id !== saved.id
+                        ),
+                      ],
                     }))
                   }
                   onOpenInterviews={() => navigateTab('interviews')}
@@ -669,6 +767,36 @@ export default function App() {
               onNavigate={navigateTab}
             />
           )}
+          {activeTab === 'talent-directory' && (
+            <HrCandidateDirectoryView candidates={workspace.candidateDirectory || []} />
+          )}
+          {activeTab === 'feedback' && (
+            <HrFeedbackConsole
+              applications={workspace.applications || []}
+              hrFeedbacks={workspace.hrFeedbacks || []}
+              candidateProcessFeedbacks={workspace.candidateProcessFeedbacks || []}
+              onFeedbackCreated={(fb, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  hrFeedbacks: [fb, ...(prev.hrFeedbacks || [])],
+                  applicationEvents: event
+                    ? [event, ...(prev.applicationEvents || [])]
+                    : prev.applicationEvents,
+                }))
+              }
+              onFeedbackUpdated={(fb, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  hrFeedbacks: (prev.hrFeedbacks || []).map((item) =>
+                    item.id === fb.id ? fb : item
+                  ),
+                  applicationEvents: event
+                    ? [event, ...(prev.applicationEvents || [])]
+                    : prev.applicationEvents,
+                }))
+              }
+            />
+          )}
           {activeTab === 'pipeline' && (
             <HrPipeline
               jobs={workspace.jobs || []}
@@ -676,6 +804,7 @@ export default function App() {
               interviewSessions={workspace.interviewSessions || []}
               interviewInvites={workspace.interviewInvites || []}
               applicationMessages={workspace.applicationMessages || []}
+              hrFeedbacks={workspace.hrFeedbacks || []}
               onJobCreated={(job) =>
                 updateWorkspace((prev) => ({
                   ...prev,
@@ -742,6 +871,15 @@ export default function App() {
                   ...prev,
                   applicationMessages: [...(prev.applicationMessages || []), msg],
                   applicationEvents: [event, ...(prev.applicationEvents || [])],
+                }))
+              }
+              onFeedbackSaved={(fb, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  hrFeedbacks: [fb, ...(prev.hrFeedbacks || [])],
+                  applicationEvents: event
+                    ? [event, ...(prev.applicationEvents || [])]
+                    : prev.applicationEvents,
                 }))
               }
             />
