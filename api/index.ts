@@ -1,8 +1,10 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+process.env.OFRION_NO_AUTOSTART = '1';
+
 import { createApiApp } from '../server';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const app = createApiApp();
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req: IncomingMessage, res: ServerResponse) {
   return app(req as any, res as any);
 }
