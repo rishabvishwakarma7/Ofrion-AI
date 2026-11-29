@@ -62,6 +62,8 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
   const [issuerEmail, setIssuerEmail] = useState('');
   const [roleTitle, setRoleTitle] = useState('Senior HR Partner');
   const [busy, setBusy] = useState(false);
+  const [confirmRotateKey, setConfirmRotateKey] = useState(false);
+  const [confirmSuspendId, setConfirmSuspendId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -317,14 +319,43 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={handleRotateKey}
-                  disabled={busy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                  onClick={() => setConfirmRotateKey(true)}
+                  disabled={busy || confirmRotateKey}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a6e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#162d57] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Rotate Signing Key
                 </button>
               </div>
+
+              {confirmRotateKey && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs space-y-2">
+                  <p className="font-semibold text-amber-900">
+                    Rotate corporate ECDSA P-256 signing key? Existing offers remain verifiable under
+                    prior rotated keys.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        await handleRotateKey();
+                        setConfirmRotateKey(false);
+                      }}
+                      className="rounded-lg bg-[#1e3a6e] px-3 py-1.5 font-medium text-white hover:bg-[#162d57] cursor-pointer"
+                    >
+                      Confirm Key Rotation
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRotateKey(false)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2.5">
                 {publicSigningKeys.map((k) => (
@@ -420,13 +451,35 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
                         {auth.status}
                       </span>
                       {auth.status === 'active' ? (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleIssuerStatus(auth.id, 'suspended')}
-                          className="text-amber-700 hover:underline cursor-pointer"
-                        >
-                          Suspend
-                        </button>
+                        confirmSuspendId === auth.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await handleToggleIssuerStatus(auth.id, 'suspended');
+                                setConfirmSuspendId(null);
+                              }}
+                              className="rounded bg-amber-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-800 cursor-pointer"
+                            >
+                              Confirm Suspend
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmSuspendId(null)}
+                              className="rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmSuspendId(auth.id)}
+                            className="text-amber-700 hover:underline cursor-pointer"
+                          >
+                            Suspend
+                          </button>
+                        )
                       ) : (
                         <button
                           type="button"

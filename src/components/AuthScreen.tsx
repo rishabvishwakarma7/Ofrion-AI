@@ -391,8 +391,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               {/* Instant Preview Workspace Access */}
               <div className="border-t border-slate-200/70 pt-5 space-y-2.5">
-                <p className="text-[11px] font-medium text-slate-500">
-                  Instant Preview Access (Explore any seeded role without registering)
+                <p className="text-[11px] font-medium text-slate-600">
+                  Demo Mode (Preview Only — passwordless persona switcher for workflow evaluation; use Sign In / Create Account above for password-protected sessions)
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {DEMO_PORTALS.map((portal) => (

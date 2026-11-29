@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Info,
   KeyRound,
   Lock,
   Scale,
+  Search,
   ShieldAlert,
 } from 'lucide-react';
 import { apiRequest } from '../lib/apiClient';
@@ -30,6 +35,9 @@ interface EcosystemTransparencyHubProps {
   auditEvents?: AuditEvent[];
 }
 
+const AUDIT_PAGE_SIZE = 10;
+const FRAUD_PAGE_SIZE = 5;
+
 export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> = ({
   recruitmentTrends,
   ledgerBlocks = [],
@@ -37,9 +45,30 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
   transparencyMetrics,
   auditEvents = [],
 }) => {
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditPage, setAuditPage] = useState(1);
+
+  const filteredAudit = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    if (!q) return auditEvents;
+    return auditEvents.filter(
+      (ev) =>
+        ev.action.toLowerCase().includes(q) ||
+        ev.detail.toLowerCase().includes(q) ||
+        ev.actorName.toLowerCase().includes(q)
+    );
+  }, [auditEvents, auditSearch]);
+
+  const totalAuditPages = Math.max(1, Math.ceil(filteredAudit.length / AUDIT_PAGE_SIZE));
+  const safeAuditPage = Math.min(auditPage, totalAuditPages);
+  const pagedAudit = filteredAudit.slice(
+    (safeAuditPage - 1) * AUDIT_PAGE_SIZE,
+    safeAuditPage * AUDIT_PAGE_SIZE
+  );
+
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-2xl p-6 space-y-2">
+      <div className="glass-panel rounded-2xl p-6 space-y-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#1e3a6e]">
           <Scale className="h-4 w-4" aria-hidden="true" />
           <span>Transparent &amp; Accountable Ecosystem</span>
@@ -51,6 +80,14 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
           Every offer issuance, amendment, verification check, and governance action is anchored on
           a tamper-evident SHA-256 hash chain while individual candidate PII remains strictly isolated.
         </p>
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-[11px] text-amber-900">
+          <Info className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+          <span>
+            <strong>Simulated Demo Data Notice:</strong> Seeded offers, employers, and placement metrics
+            represent realistic preview fixtures stored locally for demonstration alongside live actions
+            recorded during this session.
+          </span>
+        </div>
       </div>
 
       {transparencyMetrics && (
@@ -134,6 +171,41 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
         </div>
       )}
 
+      {transparencyMetrics && transparencyMetrics.offersByCompany.length > 0 && (
+        <div className="glass-panel rounded-2xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-[#1e3a6e]" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-slate-900">
+                Verified Offers by Company &amp; Placement Coordinator Summary
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              Aggregated campus placement telemetry (no candidate PII exposed)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {transparencyMetrics.offersByCompany.map((row) => (
+              <div
+                key={row.organizationName}
+                className="rounded-xl border border-slate-200/80 bg-white/85 p-4 text-xs flex items-center justify-between gap-3"
+              >
+                <div>
+                  <p className="font-semibold text-slate-900">{row.organizationName}</p>
+                  <p className="text-slate-500 mt-0.5 tabular-nums">
+                    {row.offersIssued} verified offer(s)
+                  </p>
+                </div>
+                <span className="font-mono font-bold text-slate-900 tabular-nums shrink-0">
+                  {row.avgCtcInr > 0 ? `₹${row.avgCtcInr.toLocaleString('en-IN')} avg` : 'Pending'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {ledgerBlocks.length > 0 && (
         <div className="glass-panel rounded-2xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,11 +242,28 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
 
       {auditEvents.length > 0 && (
         <div className="glass-panel rounded-2xl p-6 space-y-4">
-          <h2 className="text-sm font-bold text-slate-900">
-            Accountability &amp; Governance Activity Log
-          </h2>
-          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-            {auditEvents.slice(0, 12).map((ev) => (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-bold text-slate-900">
+              Accountability &amp; Governance Activity Log ({filteredAudit.length})
+            </h2>
+            <div className="relative w-full sm:w-64">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Filter governance activity log"
+                placeholder="Search action, actor, or detail..."
+                value={auditSearch}
+                onChange={(e) => {
+                  setAuditSearch(e.target.value);
+                  setAuditPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {pagedAudit.map((ev) => (
               <div key={ev.id} className="py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-mono font-semibold text-slate-900 mr-2">{ev.action}</span>
@@ -186,6 +275,34 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
               </div>
             ))}
           </div>
+
+          {totalAuditPages > 1 && (
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-600">
+              <span>
+                Page {safeAuditPage} of {totalAuditPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safeAuditPage <= 1}
+                  onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous audit log page"
+                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safeAuditPage >= totalAuditPages}
+                  onClick={() => setAuditPage((p) => Math.min(totalAuditPages, p + 1))}
+                  aria-label="Next audit log page"
+                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -208,9 +325,17 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
   const [relatedOfferCode, setRelatedOfferCode] = useState('');
   const [reasonSummary, setReasonSummary] = useState('');
   const [evidenceDetails, setEvidenceDetails] = useState('');
+  const [fraudPage, setFraudPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const totalFraudPages = Math.max(1, Math.ceil(fraudReports.length / FRAUD_PAGE_SIZE));
+  const safeFraudPage = Math.min(fraudPage, totalFraudPages);
+  const pagedFraudReports = fraudReports.slice(
+    (safeFraudPage - 1) * FRAUD_PAGE_SIZE,
+    safeFraudPage * FRAUD_PAGE_SIZE
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -391,7 +516,7 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
               </p>
             ) : (
               <div className="space-y-2.5">
-                {fraudReports.map((fr) => (
+                {pagedFraudReports.map((fr) => (
                   <div
                     key={fr.id}
                     className="rounded-xl border border-slate-200/80 bg-white/85 p-3.5 text-xs space-y-1"
@@ -406,6 +531,33 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
                     </p>
                   </div>
                 ))}
+                {totalFraudPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+                    <span>
+                      Page {safeFraudPage} of {totalFraudPages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safeFraudPage <= 1}
+                        onClick={() => setFraudPage((p) => Math.max(1, p - 1))}
+                        aria-label="Previous fraud reports page"
+                        className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeFraudPage >= totalFraudPages}
+                        onClick={() => setFraudPage((p) => Math.min(totalFraudPages, p + 1))}
+                        aria-label="Next fraud reports page"
+                        className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

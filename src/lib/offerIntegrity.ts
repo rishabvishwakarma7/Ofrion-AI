@@ -6,6 +6,7 @@ import type {
   OfferIntegrityStatus,
 } from '../types/offertrust';
 import { sha256Hex } from './cryptoTrust';
+import { isOfferExpired } from './offerTrustValidation';
 
 export function parseStructuredOfferText(
   rawText: string,
@@ -147,15 +148,21 @@ export function runOfferIntegrityComparison(
     (c) =>
       c.uploadedSha256 === uploadedSha256 ||
       (extractedFields.offerCode &&
-        c.extractedFields.offerCode === extractedFields.offerCode &&
+        normStr(c.extractedFields.offerCode) === normStr(extractedFields.offerCode) &&
         c.submittedByUserId !== params.submittedByUserId)
   );
 
   const anomalyIndicators: string[] = [];
   const fieldDiffs: OfferIntegrityDiffField[] = [];
   let hashMatched = false;
+  const offerExpired = matchedOffer ? isOfferExpired(matchedOffer.validUntil) : false;
 
   if (matchedOffer) {
+    if (offerExpired) {
+      anomalyIndicators.push(
+        `Offer validity period expired on ${matchedOffer.validUntil}. Confirm renewed issuance with the employer before acting on this offer.`
+      );
+    }
     hashMatched = matchedOffer.documentHashSha256 === uploadedSha256;
     if (!hashMatched) {
       anomalyIndicators.push(
@@ -233,7 +240,9 @@ export function runOfferIntegrityComparison(
   let recommendedOutcome: OfferIntegrityStatus = 'Awaiting issuer';
   if (matchedOffer) {
     const hasCritical = fieldDiffs.some((d) => d.severity === 'critical_mismatch');
-    if (hashMatched && !hasCritical) {
+    if (offerExpired && !hasCritical) {
+      recommendedOutcome = 'Expired';
+    } else if (hashMatched && !hasCritical) {
       recommendedOutcome = 'Record-matched';
     } else if (!hasCritical && !hashMatched) {
       recommendedOutcome = 'AI-screened';

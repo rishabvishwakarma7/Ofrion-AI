@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
-import { CheckCircle2, FileSignature, GitCompare } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FileSignature,
+  GitCompare,
+  Search,
+} from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
 import type {
   EmploymentOffer,
@@ -7,6 +14,8 @@ import type {
   SignedOfferCredential,
   UserAccount,
 } from '../../types/offertrust';
+
+const OFFERS_PER_PAGE = 6;
 
 interface HrOffersConsoleProps {
   user: UserAccount;
@@ -35,10 +44,31 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Amendment state
+  // Amendment, withdrawal confirmation, and pagination state
   const [amendOfferId, setAmendOfferId] = useState<string | null>(null);
   const [amendFixed, setAmendFixed] = useState(2000000);
   const [amendReason, setAmendReason] = useState('');
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
+  const [offerSearch, setOfferSearch] = useState('');
+  const [offerPage, setOfferPage] = useState(1);
+
+  const filteredOffers = useMemo(() => {
+    const q = offerSearch.trim().toLowerCase();
+    if (!q) return offers;
+    return offers.filter(
+      (o) =>
+        o.offerCode.toLowerCase().includes(q) ||
+        o.candidateName.toLowerCase().includes(q) ||
+        o.jobTitle.toLowerCase().includes(q)
+    );
+  }, [offers, offerSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOffers.length / OFFERS_PER_PAGE));
+  const safePage = Math.min(offerPage, totalPages);
+  const pagedOffers = filteredOffers.slice(
+    (safePage - 1) * OFFERS_PER_PAGE,
+    safePage * OFFERS_PER_PAGE
+  );
 
   const handleIssueOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,17 +305,34 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
 
         {/* Issued Offers Ledger + Amendment */}
         <div className="lg:col-span-7 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Organization Issued Offers ({offers.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Organization Issued Offers ({filteredOffers.length})
+            </h2>
+            <div className="relative w-full sm:w-60">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Search issued offers"
+                placeholder="Search Offer ID or candidate..."
+                value={offerSearch}
+                onChange={(e) => {
+                  setOfferSearch(e.target.value);
+                  setOfferPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-1.5 text-xs"
+              />
+            </div>
+          </div>
 
-          {offers.length === 0 ? (
+          {pagedOffers.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-              No offers issued by your organization yet. Use the form on the left to sign and issue
-              your first verifiable offer.
+              {offers.length === 0
+                ? 'No offers issued by your organization yet. Use the form on the left to sign and issue your first verifiable offer.'
+                : 'No offers match your search filter.'}
             </div>
           ) : (
-            offers.map((offer) => (
+            pagedOffers.map((offer) => (
               <div key={offer.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -326,16 +373,45 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
                     <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
                     Amend Offer (OfferChange Radar)
                   </button>
-                  {offer.lifecycleStatus !== 'Withdrawn' && (
-                    <button
-                      type="button"
-                      onClick={() => handleWithdraw(offer.id)}
-                      className="text-xs font-medium text-red-700 hover:underline cursor-pointer"
-                    >
-                      Withdraw & Revoke Credential
-                    </button>
-                  )}
+                  {offer.lifecycleStatus !== 'Withdrawn' &&
+                    offer.lifecycleStatus !== 'Joined' &&
+                    confirmWithdrawId !== offer.id && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmWithdrawId(offer.id)}
+                        className="text-xs font-medium text-red-700 hover:underline cursor-pointer"
+                      >
+                        Withdraw &amp; Revoke Credential
+                      </button>
+                    )}
                 </div>
+
+                {confirmWithdrawId === offer.id && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs space-y-2">
+                    <p className="font-semibold text-red-900">
+                      Confirm withdrawing {offer.offerCode} and revoking its OfferProof credentials?
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await handleWithdraw(offer.id);
+                          setConfirmWithdrawId(null);
+                        }}
+                        className="rounded-lg bg-red-700 px-3 py-1.5 font-medium text-white hover:bg-red-800 cursor-pointer"
+                      >
+                        Confirm Withdraw
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmWithdrawId(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {amendOfferId === offer.id && (
                   <form
@@ -347,10 +423,14 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-700">
+                        <label
+                          htmlFor={`amend-fixed-${offer.id}`}
+                          className="block text-[11px] font-medium text-slate-700"
+                        >
                           New Fixed Salary (INR)
                         </label>
                         <input
+                          id={`amend-fixed-${offer.id}`}
                           type="number"
                           required
                           value={amendFixed}
@@ -359,10 +439,14 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-700">
+                        <label
+                          htmlFor={`amend-reason-${offer.id}`}
+                          className="block text-[11px] font-medium text-slate-700"
+                        >
                           Mandatory Amendment Reason
                         </label>
                         <input
+                          id={`amend-reason-${offer.id}`}
                           type="text"
                           required
                           placeholder="e.g. Approved counter-offer alignment"
@@ -376,7 +460,7 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
                       <button
                         type="submit"
                         disabled={busy}
-                        className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+                        className="rounded-lg bg-[#1e3a6e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#162d57] cursor-pointer"
                       >
                         Sign Amendment v{offer.currentVersion + 1}
                       </button>
@@ -392,6 +476,34 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
                 )}
               </div>
             ))
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+              <span>
+                Page {safePage} of {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setOfferPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous offers page"
+                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setOfferPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label="Next offers page"
+                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>

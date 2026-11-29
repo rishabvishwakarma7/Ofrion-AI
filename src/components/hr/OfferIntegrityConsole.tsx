@@ -1,12 +1,22 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   FileCheck2,
   Flag,
+  Search,
   Upload,
+  XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
+import {
+  MAX_OFFER_UPLOAD_BYTES,
+  toVerificationDisplayStatus,
+  type VerificationDisplayStatus,
+} from '../../lib/offerTrustValidation';
 import type {
   FraudReport,
   OfferIntegrityCase,
@@ -39,6 +49,41 @@ const TAMPERED_SAMPLE = AUTHENTIC_SAMPLE.replace('INR 22,00,000', 'INR 28,50,000
   'INR 25,50,000'
 );
 
+const CASES_PER_PAGE = 5;
+
+function renderVerificationStatusBadge(displayStatus: VerificationDisplayStatus) {
+  switch (displayStatus) {
+    case 'Verified':
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Verified
+        </span>
+      );
+    case 'Rejected':
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Rejected
+        </span>
+      );
+    case 'Expired':
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          Expired
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          Pending Verification
+        </span>
+      );
+  }
+}
+
 export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
   cases,
   onCaseCreated,
@@ -52,7 +97,41 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [selectedCaseId, setSelectedCaseId] = useState<string>(cases[0]?.id || '');
 
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyFilter, setHistoryFilter] = useState<'ALL' | VerificationDisplayStatus>('ALL');
+  const [historyPage, setHistoryPage] = useState(1);
+
+  const filteredCases = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return cases.filter((c) => {
+      const effectiveStatus = c.humanDecision?.decision || c.recommendedOutcome;
+      const displayStatus = toVerificationDisplayStatus(effectiveStatus);
+      if (historyFilter !== 'ALL' && displayStatus !== historyFilter) return false;
+      if (!q) return true;
+      const offerCode = (c.matchedOfferCode || c.extractedFields.offerCode || '').toLowerCase();
+      return (
+        c.fileName.toLowerCase().includes(q) ||
+        c.extractedFields.companyName.toLowerCase().includes(q) ||
+        offerCode.includes(q)
+      );
+    });
+  }, [cases, historyFilter, historySearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCases.length / CASES_PER_PAGE));
+  const safePage = Math.min(historyPage, totalPages);
+  const paginatedCases = filteredCases.slice(
+    (safePage - 1) * CASES_PER_PAGE,
+    safePage * CASES_PER_PAGE
+  );
+
   const activeCase = cases.find((c) => c.id === selectedCaseId) || cases[0] || null;
+  const activeEffectiveStatus = activeCase
+    ? activeCase.humanDecision?.decision || activeCase.recommendedOutcome
+    : null;
+  const activeDisplayStatus = activeEffectiveStatus
+    ? toVerificationDisplayStatus(activeEffectiveStatus)
+    : null;
+
   const [decisionStatus, setDecisionStatus] = useState<OfferIntegrityStatus>('Manual review');
   const [decisionRationale, setDecisionRationale] = useState('');
   const [fraudNotice, setFraudNotice] = useState<string | null>(null);
@@ -74,8 +153,9 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
       });
       onCaseCreated(created);
       setSelectedCaseId(created.id);
+      setHistoryPage(1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'OfferIntegrity analysis failed.');
+      setError(err instanceof Error ? err.message : 'Offer verification analysis failed.');
     } finally {
       setBusy(false);
     }
@@ -84,8 +164,25 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
+
+    if (file.size > MAX_OFFER_UPLOAD_BYTES) {
+      setError('Uploaded document exceeds the 5 MB maximum size limit.');
+      e.target.value = '';
+      return;
+    }
+
+    const lowerName = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    const isTxt = file.type === 'text/plain' || lowerName.endsWith('.txt');
+    if (!isPdf && !isTxt) {
+      setError('Unsupported file format. Please upload a .pdf or .txt offer letter.');
+      e.target.value = '';
+      return;
+    }
+
     setFileName(file.name);
-    if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+    if (isPdf) {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
       let binary = '';
@@ -94,7 +191,6 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
       }
       const base64 = btoa(binary);
       setBusy(true);
-      setError(null);
       try {
         const created = await apiRequest<OfferIntegrityCase>('/api/offerintegrity/analyze', {
           method: 'POST',
@@ -107,8 +203,9 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
         });
         onCaseCreated(created);
         setSelectedCaseId(created.id);
+        setHistoryPage(1);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gemini PDF extraction failed.');
+        setError(err instanceof Error ? err.message : 'PDF extraction failed.');
       } finally {
         setBusy(false);
       }
@@ -156,7 +253,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
           targetLabel: `${activeCase.fileName} (${activeCase.extractedFields.companyName})`,
           relatedOfferCode: activeCase.matchedOfferCode || activeCase.extractedFields.offerCode,
           integrityCaseId: activeCase.id,
-          reasonSummary: `Escalated from OfferIntegrity: ${activeCase.anomalyIndicators[0] || 'Substantive field discrepancy'}`,
+          reasonSummary: `Escalated from Offer Verification: ${activeCase.anomalyIndicators[0] || 'Substantive field discrepancy'}`,
           evidenceDetails: `Uploaded SHA-256: ${activeCase.uploadedSha256}. Extracted CTC: ₹${activeCase.extractedFields.totalCtcInr.toLocaleString('en-IN')}.`,
         }),
       });
@@ -178,16 +275,19 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
           className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-6 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-base font-bold text-slate-900">OfferIntegrity Console</h1>
-            <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+            <div>
+              <h1 className="text-base font-bold text-slate-900">Offer Verification Console</h1>
+              <p className="text-[11px] text-slate-500">PDF / TXT up to 5 MB · SHA-256 &amp; duplicate scan</p>
+            </div>
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0">
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Upload PDF/TXT
               <input type="file" accept=".pdf,.txt" onChange={handlePdfUpload} className="sr-only" />
             </label>
           </div>
           <p className="text-xs text-slate-600">
-            Compute SHA-256 fingerprints, extract structured fields, and compare against
-            authoritative issuer records.
+            Verify candidate-submitted offer letters by computing SHA-256 fingerprints, extracting
+            compensation fields, checking duplicates, and comparing against signed issuer records.
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -204,7 +304,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
             <button
               type="button"
               onClick={() => {
-                setFileName('acme-offer-ctc-modified.pdf');
+                setFileName('acme-offer-ctc-modified.txt');
                 setTextContent(TAMPERED_SAMPLE);
               }}
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
@@ -232,7 +332,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
             </label>
             <textarea
               id="oi-text"
-              rows={8}
+              rows={7}
               value={textContent}
               onChange={(e) => setTextContent(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono leading-relaxed"
@@ -250,7 +350,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
           </label>
 
           {error && (
-            <p className="text-xs text-red-700" role="alert">
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert">
               {error}
             </p>
           )}
@@ -258,72 +358,140 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
           <button
             type="submit"
             disabled={busy || !textContent.trim()}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1e3a6e] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#162d57] disabled:opacity-60 cursor-pointer"
           >
             <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-            {busy ? 'Running Forensic Comparison...' : 'Run OfferIntegrity Check'}
+            {busy ? 'Running Forensic Comparison...' : 'Run Offer Verification Check'}
           </button>
 
-          {cases.length > 0 && (
-            <div className="border-t border-slate-100 pt-4 space-y-2">
+          {/* Verification History with Search, Status Filter & Pagination */}
+          <div className="border-t border-slate-100 pt-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Recent Integrity Cases ({cases.length})
+                Verification History ({filteredCases.length})
               </p>
-              {cases.slice(0, 4).map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedCaseId(c.id)}
-                  className={`w-full text-left rounded-lg border p-2.5 text-xs cursor-pointer ${
-                    activeCase?.id === c.id
-                      ? 'border-blue-700 bg-blue-50/40'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex justify-between font-semibold">
-                    <span className="truncate">{c.fileName}</span>
-                    <span
-                      className={
-                        c.recommendedOutcome === 'Record-matched'
-                          ? 'text-emerald-700'
-                          : 'text-amber-700'
-                      }
-                    >
-                      {c.recommendedOutcome}
-                    </span>
-                  </div>
-                </button>
-              ))}
             </div>
-          )}
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+                <input
+                  type="text"
+                  aria-label="Search verification history"
+                  placeholder="Filter by Offer ID or file..."
+                  value={historySearch}
+                  onChange={(e) => {
+                    setHistorySearch(e.target.value);
+                    setHistoryPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 pl-8 pr-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <select
+                aria-label="Filter verification history by status"
+                value={historyFilter}
+                onChange={(e) => {
+                  setHistoryFilter(e.target.value as 'ALL' | VerificationDisplayStatus);
+                  setHistoryPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="Verified">Verified</option>
+                <option value="Pending Verification">Pending Verification</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Expired">Expired</option>
+              </select>
+            </div>
+
+            {paginatedCases.length === 0 ? (
+              <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                No verification records match the current filter.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {paginatedCases.map((c) => {
+                  const effStatus = c.humanDecision?.decision || c.recommendedOutcome;
+                  const dispStatus = toVerificationDisplayStatus(effStatus);
+                  const offerCode = c.matchedOfferCode || c.extractedFields.offerCode || 'Unlinked';
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCaseId(c.id)}
+                      className={`w-full text-left rounded-lg border p-2.5 text-xs cursor-pointer space-y-1 ${
+                        activeCase?.id === c.id
+                          ? 'border-[#1e3a6e] bg-blue-50/40'
+                          : 'border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <span className="truncate text-slate-900">{c.fileName}</span>
+                        {renderVerificationStatusBadge(dispStatus)}
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                        <span>{offerCode}</span>
+                        <span>{effStatus}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-1 text-xs text-slate-600">
+                <span>
+                  Page {safePage} of {totalPages}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                    aria-label="Previous verification history page"
+                    className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Next verification history page"
+                    className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </form>
 
         {/* Inspection Workbench */}
         <div className="lg:col-span-7 space-y-5">
           {!activeCase ? (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
-              Run an OfferIntegrity scan on the left to inspect SHA-256 hashes, field-level
+              Run an Offer Verification scan on the left to inspect SHA-256 hashes, field-level
               discrepancies, and human review workflows.
             </div>
           ) : (
             <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
-                  <p className="text-xs text-slate-500 font-mono">{activeCase.id}</p>
+                  <p className="text-xs text-slate-500 font-mono">
+                    {activeCase.id}
+                    {(activeCase.matchedOfferCode || activeCase.extractedFields.offerCode) &&
+                      ` · Offer ID: ${activeCase.matchedOfferCode || activeCase.extractedFields.offerCode}`}
+                  </p>
                   <h2 className="mt-0.5 text-lg font-bold text-slate-900">{activeCase.fileName}</h2>
                 </div>
-                <div className="flex items-center gap-2">
-                  {activeCase.recommendedOutcome === 'Record-matched' ? (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700">
-                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      {activeCase.recommendedOutcome}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700">
-                      <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                      {activeCase.recommendedOutcome}
-                    </span>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeDisplayStatus && renderVerificationStatusBadge(activeDisplayStatus)}
+                  <span className="text-xs font-semibold text-slate-600">
+                    ({activeEffectiveStatus})
+                  </span>
                 </div>
               </div>
 
@@ -438,31 +606,43 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
                 )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <select
-                    value={decisionStatus}
-                    onChange={(e) => setDecisionStatus(e.target.value as OfferIntegrityStatus)}
-                    aria-label="Verification outcome decision"
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs"
-                  >
-                    <option value="Record-matched">Record-matched</option>
-                    <option value="Issuer-confirmed">Issuer-confirmed</option>
-                    <option value="Manual review">Manual review</option>
-                    <option value="Awaiting issuer">Awaiting issuer</option>
-                    <option value="Rejected after investigation">Rejected after investigation</option>
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Document reviewer rationale..."
-                    value={decisionRationale}
-                    onChange={(e) => setDecisionRationale(e.target.value)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                  />
+                  <div>
+                    <label htmlFor="oi-decision-status" className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Verification Decision
+                    </label>
+                    <select
+                      id="oi-decision-status"
+                      value={decisionStatus}
+                      onChange={(e) => setDecisionStatus(e.target.value as OfferIntegrityStatus)}
+                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <option value="Record-matched">Record-matched (Verified)</option>
+                      <option value="Issuer-confirmed">Issuer-confirmed (Verified)</option>
+                      <option value="Manual review">Manual review (Pending)</option>
+                      <option value="Awaiting issuer">Awaiting issuer (Pending)</option>
+                      <option value="Expired">Expired</option>
+                      <option value="Rejected after investigation">Rejected after investigation</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="oi-decision-rationale" className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Reviewer Rationale
+                    </label>
+                    <input
+                      id="oi-decision-rationale"
+                      type="text"
+                      required
+                      placeholder="Document reviewer rationale..."
+                      value={decisionRationale}
+                      onChange={(e) => setDecisionRationale(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+                  className="rounded-lg bg-[#1e3a6e] px-4 py-2 text-xs font-medium text-white hover:bg-[#162d57] cursor-pointer"
                 >
                   Save Human Decision
                 </button>
@@ -481,3 +661,4 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
     </div>
   );
 };
+

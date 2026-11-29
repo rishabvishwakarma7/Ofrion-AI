@@ -1,40 +1,111 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
 import { WorkspaceShell, type PersonaOption } from './components/WorkspaceShell';
-import { ApplicationDetailsView } from './components/candidate/ApplicationDetailsView';
-import { AtsAnalyzer } from './components/candidate/AtsAnalyzer';
-import { CandidateDashboard } from './components/candidate/CandidateDashboard';
-import { CandidateProfileView } from './components/candidate/CandidateProfileView';
-import { CareerStudio } from './components/candidate/CareerStudio';
-import { FindJobsView } from './components/candidate/FindJobsView';
-import { InterviewCoach } from './components/candidate/InterviewCoach';
-import {
-  CandidateInterviewsView,
-  NotificationCenterView,
-} from './components/candidate/InterviewsAndNotificationsView';
-import { JobDetailsView } from './components/candidate/JobDetailsView';
-import { MyApplicationsView } from './components/candidate/MyApplicationsView';
-import { OfferPassportWallet } from './components/candidate/OfferPassportWallet';
-import { SavedJobsView } from './components/candidate/SavedJobsView';
-import { SmartApplyWizard } from './components/candidate/SmartApplyWizard';
-import {
-  HrCandidateDirectoryView,
-  type HrDirectoryCandidate,
-} from './components/hr/CandidateProfileDrawer';
-import { HrDashboard } from './components/hr/HrDashboard';
-import { HrFeedbackConsole } from './components/hr/HrFeedbackConsole';
-import { HrOffersConsole } from './components/hr/HrOffersConsole';
-import { HrPipeline } from './components/hr/HrPipeline';
-import { OfferIntegrityConsole } from './components/hr/OfferIntegrityConsole';
-import { OfferProofVerifierConsole } from './components/hr/OfferProofVerifierConsole';
-import { CompanyPortal } from './components/admin/CompanyPortal';
-import { PlatformAdminPortal } from './components/admin/PlatformAdminPortal';
-import {
-  ConsentSharingAuditView,
-  EcosystemTransparencyHub,
-  FraudAndBlacklistHub,
-} from './components/TrustPillarsViews';
+import type { HrDirectoryCandidate } from './components/hr/CandidateProfileDrawer';
+
+const ApplicationDetailsView = lazy(() =>
+  import('./components/candidate/ApplicationDetailsView').then((m) => ({
+    default: m.ApplicationDetailsView,
+  }))
+);
+const AtsAnalyzer = lazy(() =>
+  import('./components/candidate/AtsAnalyzer').then((m) => ({ default: m.AtsAnalyzer }))
+);
+const CandidateDashboard = lazy(() =>
+  import('./components/candidate/CandidateDashboard').then((m) => ({
+    default: m.CandidateDashboard,
+  }))
+);
+const CandidateProfileView = lazy(() =>
+  import('./components/candidate/CandidateProfileView').then((m) => ({
+    default: m.CandidateProfileView,
+  }))
+);
+const CareerStudio = lazy(() =>
+  import('./components/candidate/CareerStudio').then((m) => ({ default: m.CareerStudio }))
+);
+const FindJobsView = lazy(() =>
+  import('./components/candidate/FindJobsView').then((m) => ({ default: m.FindJobsView }))
+);
+const InterviewCoach = lazy(() =>
+  import('./components/candidate/InterviewCoach').then((m) => ({ default: m.InterviewCoach }))
+);
+const CandidateInterviewsView = lazy(() =>
+  import('./components/candidate/InterviewsAndNotificationsView').then((m) => ({
+    default: m.CandidateInterviewsView,
+  }))
+);
+const NotificationCenterView = lazy(() =>
+  import('./components/candidate/InterviewsAndNotificationsView').then((m) => ({
+    default: m.NotificationCenterView,
+  }))
+);
+const JobDetailsView = lazy(() =>
+  import('./components/candidate/JobDetailsView').then((m) => ({ default: m.JobDetailsView }))
+);
+const MyApplicationsView = lazy(() =>
+  import('./components/candidate/MyApplicationsView').then((m) => ({
+    default: m.MyApplicationsView,
+  }))
+);
+const OfferPassportWallet = lazy(() =>
+  import('./components/candidate/OfferPassportWallet').then((m) => ({
+    default: m.OfferPassportWallet,
+  }))
+);
+const SavedJobsView = lazy(() =>
+  import('./components/candidate/SavedJobsView').then((m) => ({ default: m.SavedJobsView }))
+);
+const SmartApplyWizard = lazy(() =>
+  import('./components/candidate/SmartApplyWizard').then((m) => ({ default: m.SmartApplyWizard }))
+);
+const HrCandidateDirectoryView = lazy(() =>
+  import('./components/hr/CandidateProfileDrawer').then((m) => ({
+    default: m.HrCandidateDirectoryView,
+  }))
+);
+const HrDashboard = lazy(() =>
+  import('./components/hr/HrDashboard').then((m) => ({ default: m.HrDashboard }))
+);
+const HrFeedbackConsole = lazy(() =>
+  import('./components/hr/HrFeedbackConsole').then((m) => ({ default: m.HrFeedbackConsole }))
+);
+const HrOffersConsole = lazy(() =>
+  import('./components/hr/HrOffersConsole').then((m) => ({ default: m.HrOffersConsole }))
+);
+const HrPipeline = lazy(() =>
+  import('./components/hr/HrPipeline').then((m) => ({ default: m.HrPipeline }))
+);
+const OfferIntegrityConsole = lazy(() =>
+  import('./components/hr/OfferIntegrityConsole').then((m) => ({
+    default: m.OfferIntegrityConsole,
+  }))
+);
+const OfferProofVerifierConsole = lazy(() =>
+  import('./components/hr/OfferProofVerifierConsole').then((m) => ({
+    default: m.OfferProofVerifierConsole,
+  }))
+);
+const CompanyPortal = lazy(() =>
+  import('./components/admin/CompanyPortal').then((m) => ({ default: m.CompanyPortal }))
+);
+const PlatformAdminPortal = lazy(() =>
+  import('./components/admin/PlatformAdminPortal').then((m) => ({
+    default: m.PlatformAdminPortal,
+  }))
+);
+const ConsentSharingAuditView = lazy(() =>
+  import('./components/TrustPillarsViews').then((m) => ({ default: m.ConsentSharingAuditView }))
+);
+const EcosystemTransparencyHub = lazy(() =>
+  import('./components/TrustPillarsViews').then((m) => ({
+    default: m.EcosystemTransparencyHub,
+  }))
+);
+const FraudAndBlacklistHub = lazy(() =>
+  import('./components/TrustPillarsViews').then((m) => ({ default: m.FraudAndBlacklistHub }))
+);
 import { apiRequest, setMemorySessionToken } from './lib/apiClient';
 import { getNormalizedStatus } from './lib/jobManager';
 import type {
@@ -84,6 +155,7 @@ interface BootstrapData {
 interface WorkspacePayload {
   role: PortalRole;
   user: UserAccount;
+  isDemoSession?: boolean;
   candidateProfile?: CandidateProfile;
   resumes?: ResumeVersion[];
   atsReports?: AtsAnalysisReport[];
@@ -388,6 +460,7 @@ export default function App() {
       personas={bootstrap?.personas || []}
       unreadNotificationsCount={unreadNotifsCount}
       awaitingInterviewsCount={awaitingIntvsCount}
+      isDemoSession={Boolean(workspace.isDemoSession)}
       onSelectTab={navigateTab}
       onSwitchPersona={enterWorkspace}
       onExitToLanding={() => {
@@ -410,6 +483,14 @@ export default function App() {
           {error}
         </div>
       )}
+
+      <Suspense
+        fallback={
+          <div className="glass-panel rounded-2xl p-8 text-center text-xs text-slate-600">
+            Loading workspace module...
+          </div>
+        }
+      >
 
       {/* CANDIDATE PORTAL */}
       {workspace.role === 'candidate' && (
@@ -1145,6 +1226,7 @@ export default function App() {
           )}
         </>
       )}
+      </Suspense>
     </WorkspaceShell>
   );
 }

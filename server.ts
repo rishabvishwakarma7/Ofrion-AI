@@ -36,6 +36,13 @@ import {
   runOfferIntegrityComparison,
 } from './src/lib/offerIntegrity';
 import {
+  canTransitionOfferLifecycle,
+  isValidEnumValue,
+  OFFER_INTEGRITY_STATUSES,
+  validateOfferUploadPayload,
+} from './src/lib/offerTrustValidation';
+import { SlidingWindowRateLimiter } from './src/lib/rateLimiter';
+import {
   computeOverallFeedbackScore,
   computeProcessExperienceScore,
   sanitizeHrFeedbackForCandidate,
@@ -93,12 +100,14 @@ const SESSION_SECRET =
 interface SessionPayload {
   userId: string;
   activeRole: PortalRole;
+  isDemoSession?: boolean;
   exp: number;
 }
 
 interface AuthedRequest extends Request {
   authUser?: UserAccount;
   activeRole?: PortalRole;
+  isDemoSession?: boolean;
 }
 
 function signSessionToken(payload: SessionPayload): string {
@@ -299,27 +308,43 @@ function buildRecruitmentTrends(db: ReturnType<typeof getDb>): RecruitmentTrendM
 }
 
 function buildTransparencyMetrics(db: ReturnType<typeof getDb>) {
+  const offersByOrg = new Map<string, EmploymentOffer[]>();
+  for (const offer of db.offers) {
+    const arr = offersByOrg.get(offer.organizationId) ?? [];
+    arr.push(offer);
+    offersByOrg.set(offer.organizationId, arr);
+  }
+
+  let verifiedOrganizations = 0;
+  let pendingOrganizations = 0;
+  const offersByCompany: { organizationName: string; offersIssued: number; avgCtcInr: number }[] = [];
+
+  for (const org of db.organizations) {
+    if (org.status === 'verified') {
+      verifiedOrganizations += 1;
+      const orgOffers = offersByOrg.get(org.id) ?? [];
+      const avgCtc =
+        orgOffers.length > 0
+          ? Math.round(
+              orgOffers.reduce((acc, cur) => acc + cur.totalCtcInr, 0) / orgOffers.length
+            )
+          : 0;
+      offersByCompany.push({
+        organizationName: org.name,
+        offersIssued: orgOffers.length,
+        avgCtcInr: avgCtc,
+      });
+    } else if (org.status === 'pending') {
+      pendingOrganizations += 1;
+    }
+  }
+
   return {
     totalOffers: db.offers.length,
-    verifiedOrganizations: db.organizations.filter((o) => o.status === 'verified').length,
-    pendingOrganizations: db.organizations.filter((o) => o.status === 'pending').length,
+    verifiedOrganizations,
+    pendingOrganizations,
     activeCredentials: db.credentials.filter((c) => c.status === 'Active').length,
-    offersByCompany: db.organizations
-      .filter((o) => o.status === 'verified')
-      .map((o) => {
-        const orgOffers = db.offers.filter((of) => of.organizationId === o.id);
-        const avgCtc =
-          orgOffers.length > 0
-            ? Math.round(
-                orgOffers.reduce((acc, cur) => acc + cur.totalCtcInr, 0) / orgOffers.length
-              )
-            : 0;
-        return {
-          organizationName: o.name,
-          offersIssued: orgOffers.length,
-          avgCtcInr: avgCtc,
-        };
-      }),
+    offersByCompany,
   };
 }
 
@@ -361,6 +386,7 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   }
   req.authUser = user;
   req.activeRole = payload.activeRole;
+  req.isDemoSession = Boolean(payload.isDemoSession);
   next();
 }
 
@@ -382,10 +408,8 @@ function computeCompensationBand(totalCtcInr: number): string {
 }
 
 function buildAllPublicJobs(db: ReturnType<typeof getDb>) {
-  return (db.jobs || []).map((job) => {
-    const org = db.organizations.find((o) => o.id === job.organizationId);
-    return buildPublicJobProjection(job, org);
-  });
+  const orgById = new Map(db.organizations.map((o) => [o.id, o]));
+  return (db.jobs || []).map((job) => buildPublicJobProjection(job, orgById.get(job.organizationId)));
 }
 
 function summarizeSnapshot(snap: ResumeSnapshotRecord) {
@@ -403,8 +427,14 @@ function summarizeSnapshot(snap: ResumeSnapshotRecord) {
   };
 }
 
-function hydrateHrApplication(db: ReturnType<typeof getDb>, app: JobApplication): JobApplication {
-  const priv = (db.applicationPrivate || []).find((p) => p.applicationId === app.id);
+function hydrateHrApplication(
+  db: ReturnType<typeof getDb>,
+  app: JobApplication,
+  privateByAppId?: Map<string, (typeof db.applicationPrivate)[number]>
+): JobApplication {
+  const priv = privateByAppId
+    ? privateByAppId.get(app.id)
+    : (db.applicationPrivate || []).find((p) => p.applicationId === app.id);
   return {
     ...app,
     applicationStatus: getNormalizedStatus(app),
@@ -500,9 +530,50 @@ function verifyHrOrgAccess(
   return { ok: true, org };
 }
 
-export function createApiApp() {
+export function createApiApp(options?: {
+  authRateLimitMax?: number;
+  apiActionRateLimitMax?: number;
+}) {
   const app = express();
+  const authLimiter = new SlidingWindowRateLimiter(options?.authRateLimitMax ?? 40, 60_000);
+  const sensitiveActionLimiter = new SlidingWindowRateLimiter(
+    options?.apiActionRateLimitMax ?? 60,
+    60_000
+  );
+
+  const applyRateLimit =
+    (limiter: SlidingWindowRateLimiter, bucketPrefix: string) =>
+    (req: Request, res: Response, next: NextFunction): void => {
+      const clientKey = `${bucketPrefix}:${req.ip || req.socket.remoteAddress || 'local'}`;
+      const decision = limiter.check(clientKey);
+      if (!decision.allowed) {
+        res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+        res.status(429).json({
+          error: `Too many requests. Please retry after ${decision.retryAfterSeconds} second(s).`,
+        });
+        return;
+      }
+      next();
+    };
+
+  // Security headers (preserve iframe compatibility; no X-Frame-Options)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    next();
+  });
+
   app.use(express.json({ limit: '12mb' }));
+
+  // Handle malformed JSON request bodies cleanly without leaking stack traces
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (err instanceof SyntaxError && 'body' in err) {
+      res.status(400).json({ error: 'Malformed JSON request payload.' });
+      return;
+    }
+    next(err);
+  });
 
   // ==========================================
   // PUBLIC TRUST ENDPOINTS (Minimal Data Only)
@@ -546,7 +617,7 @@ export function createApiApp() {
     });
   });
 
-  app.get('/api/public/verify/:offerCode', (req, res) => {
+  app.get('/api/public/verify/:offerCode', applyRateLimit(sensitiveActionLimiter, 'pub_verify'), (req, res) => {
     const code = String(req.params.offerCode || '').trim().toUpperCase();
     if (!code) {
       res.status(400).json({ error: 'Offer code is required.' });
@@ -586,7 +657,8 @@ export function createApiApp() {
   // SESSION & ACCOUNT REGISTRATION
   // ==========================================
 
-  app.post('/api/auth/session', (req, res) => {
+  // Demo Persona Switcher — non-production convenience only; never authenticates real access control
+  app.post('/api/auth/session', applyRateLimit(authLimiter, 'auth'), (req, res) => {
     const { userId, role } = req.body as { userId?: string; role?: PortalRole };
     const db = getDb();
     const user = db.users.find((u) => u.id === userId);
@@ -598,12 +670,13 @@ export function createApiApp() {
     const token = signSessionToken({
       userId: user.id,
       activeRole: targetRole,
+      isDemoSession: true,
       exp: Date.now() + 24 * 60 * 60 * 1000,
     });
-    res.json({ token, user, activeRole: targetRole });
+    res.json({ token, user, activeRole: targetRole, isDemoSession: true });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', applyRateLimit(authLimiter, 'auth'), (req, res) => {
     const { email, password } = req.body as { email?: string; password?: string };
     const cleanEmail = String(email || '').trim().toLowerCase();
     const rawPassword = String(password || '');
@@ -635,12 +708,13 @@ export function createApiApp() {
     const token = signSessionToken({
       userId: user.id,
       activeRole: user.primaryRole,
+      isDemoSession: false,
       exp: Date.now() + 24 * 60 * 60 * 1000,
     });
-    res.json({ token, user, activeRole: user.primaryRole });
+    res.json({ token, user, activeRole: user.primaryRole, isDemoSession: false });
   });
 
-  app.post('/api/auth/register-candidate', (req, res) => {
+  app.post('/api/auth/register-candidate', applyRateLimit(authLimiter, 'auth'), (req, res) => {
     const { name, email, headline, password, location } = req.body as {
       name?: string;
       email?: string;
@@ -742,9 +816,10 @@ export function createApiApp() {
     const token = signSessionToken({
       userId: newUser.id,
       activeRole: 'candidate',
+      isDemoSession: false,
       exp: Date.now() + 24 * 60 * 60 * 1000,
     });
-    res.status(201).json({ token, user: newUser, activeRole: 'candidate' });
+    res.status(201).json({ token, user: newUser, activeRole: 'candidate', isDemoSession: false });
   });
 
   // ==========================================
@@ -805,6 +880,7 @@ export function createApiApp() {
       res.json({
         role,
         user,
+        isDemoSession: Boolean(req.isDemoSession),
         candidateProfile,
         resumes,
         resumeSnapshots,
@@ -840,9 +916,12 @@ export function createApiApp() {
       const orgId = user.organizationId;
       const org = db.organizations.find((o) => o.id === orgId);
       const jobs = db.jobs.filter((j) => j.organizationId === orgId);
+      const privateByAppId = new Map(
+        (db.applicationPrivate || []).map((p) => [p.applicationId, p])
+      );
       const applications = db.applications
         .filter((a) => a.organizationId === orgId)
-        .map((a) => hydrateHrApplication(db, a));
+        .map((a) => hydrateHrApplication(db, a, privateByAppId));
       const applicationEvents = (db.applicationEvents || []).filter(
         (e) => e.organizationId === orgId
       );
@@ -853,6 +932,10 @@ export function createApiApp() {
         (i) => i.organizationId === orgId
       );
       const orgAppIds = new Set(applications.map((a) => a.id));
+      const appliedCandidateIds = new Set(applications.map((a) => a.candidateId));
+      const profileByUserId = new Map(
+        (db.candidateProfiles || []).map((p) => [p.userId, p])
+      );
       const applicationMessages = (db.applicationMessages || []).filter((m) =>
         orgAppIds.has(m.applicationId)
       );
@@ -873,8 +956,8 @@ export function createApiApp() {
       const candidateDirectory = db.users
         .filter((u) => u.roles.includes('candidate'))
         .map((u) => {
-          const prof = ensureCandidateProfileForUser(db, u);
-          const appliedToOrg = applications.some((a) => a.candidateId === u.id);
+          const prof = profileByUserId.get(u.id) || ensureCandidateProfileForUser(db, u);
+          const appliedToOrg = appliedCandidateIds.has(u.id);
           if (!appliedToOrg && (!prof.visibleToVerifiedHr || org?.status !== 'verified')) {
             return null;
           }
@@ -893,8 +976,9 @@ export function createApiApp() {
         })
         .filter(Boolean);
 
-      const interviewSessions = db.interviewSessions.filter((s) =>
-        jobs.some((j) => j.id === s.jobId) || s.mode === 'hr_evaluated'
+      const orgJobIds = new Set(jobs.map((j) => j.id));
+      const interviewSessions = db.interviewSessions.filter(
+        (s) => (s.jobId ? orgJobIds.has(s.jobId) : false) || s.mode === 'hr_evaluated'
       );
       const hrFeedbacks = (db.hrFeedbacks || []).filter((fb) => fb.organizationId === orgId);
       const candidateProcessFeedbacks = (db.candidateProcessFeedbacks || [])
@@ -904,6 +988,7 @@ export function createApiApp() {
       res.json({
         role,
         user,
+        isDemoSession: Boolean(req.isDemoSession),
         organization: org,
         jobs,
         applications,
@@ -949,9 +1034,11 @@ export function createApiApp() {
           isAuthorizedIssuer: u.isAuthorizedIssuer,
         }));
       const orgOffers = db.offers.filter((o) => o.organizationId === orgId);
+      const orgOfferCodes = new Set(orgOffers.map((o) => o.offerCode));
       res.json({
         role,
         user,
+        isDemoSession: Boolean(req.isDemoSession),
         organization: org,
         members,
         issuerAuthorizations: db.issuerAuthorizations.filter((a) => a.organizationId === orgId),
@@ -961,20 +1048,14 @@ export function createApiApp() {
           (c) => c.organizationId === orgId || c.submittedByUserId === user.id
         ),
         incomingPresentations: db.proofPresentations
-          .filter(
-            (p) =>
-              p.verifierOrgId === orgId ||
-              orgOffers.some((o) => o.offerCode === p.offerCode)
-          )
+          .filter((p) => p.verifierOrgId === orgId || orgOfferCodes.has(p.offerCode))
           .map(sanitizePresentationForVerifier),
         fraudReports: db.fraudReports.filter(
           (f) => f.reporterId === user.id || f.targetId === orgId
         ),
         blacklistRecords: db.blacklistRecords,
         verificationEventsCount: db.proofPresentations.filter(
-          (p) =>
-            p.verificationResult?.valid &&
-            orgOffers.some((o) => o.offerCode === p.offerCode)
+          (p) => p.verificationResult?.valid && orgOfferCodes.has(p.offerCode)
         ).length,
         recruitmentTrends: buildRecruitmentTrends(db),
         transparencyMetrics: buildTransparencyMetrics(db),
@@ -989,6 +1070,7 @@ export function createApiApp() {
     res.json({
       role,
       user,
+      isDemoSession: Boolean(req.isDemoSession),
       organizations: db.organizations,
       issuerAuthorizations: db.issuerAuthorizations,
       publicSigningKeys: db.publicSigningKeys,
@@ -3528,6 +3610,44 @@ export function createApiApp() {
     res.json(offer);
   });
 
+  app.get('/api/offers', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const role = req.activeRole!;
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize || 20)));
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+
+    let scoped = db.offers;
+    if (role === 'candidate') {
+      scoped = scoped.filter((o) => o.candidateId === user.id);
+    } else if (role === 'hr' || role === 'company_admin') {
+      scoped = scoped.filter((o) => o.organizationId === user.organizationId);
+    }
+    if (statusFilter && statusFilter !== 'all') {
+      scoped = scoped.filter(
+        (o) => o.lifecycleStatus === statusFilter || o.integrityStatus === statusFilter
+      );
+    }
+    if (q) {
+      scoped = scoped.filter(
+        (o) =>
+          o.offerCode.toLowerCase().includes(q) ||
+          o.candidateName.toLowerCase().includes(q) ||
+          o.jobTitle.toLowerCase().includes(q) ||
+          o.organizationName.toLowerCase().includes(q)
+      );
+    }
+    const start = (page - 1) * pageSize;
+    res.json({
+      items: scoped.slice(start, start + pageSize),
+      total: scoped.length,
+      page,
+      pageSize,
+    });
+  });
+
   app.patch('/api/offers/:id/lifecycle', requireAuth, (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
@@ -3549,8 +3669,15 @@ export function createApiApp() {
       res.status(403).json({ error: 'Not authorized to update this offer lifecycle.' });
       return;
     }
-    if (isCandidateOwner && !['Accepted', 'Declined'].includes(status)) {
-      res.status(403).json({ error: 'Candidates can only Accept or Decline an offer.' });
+
+    const transition = canTransitionOfferLifecycle(
+      offer.lifecycleStatus,
+      status,
+      req.activeRole!,
+      offer.validUntil
+    );
+    if (!transition.allowed) {
+      res.status(transition.statusCode).json({ error: transition.reason });
       return;
     }
 
@@ -3579,73 +3706,118 @@ export function createApiApp() {
   // FLAGSHIP ENGINE 1: OFFERINTEGRITY
   // ==========================================
 
-  app.post('/api/offerintegrity/analyze', requireAuth, async (req: AuthedRequest, res) => {
-    const user = req.authUser!;
+  app.get('/api/integrity-cases', requireAuth, (req: AuthedRequest, res) => {
     const db = getDb();
-    const { fileName, textContent, pdfBase64, mimeType, useGeminiExtraction } = req.body as {
-      fileName?: string;
-      textContent?: string;
-      pdfBase64?: string;
-      mimeType?: string;
-      useGeminiExtraction?: boolean;
-    };
+    const user = req.authUser!;
+    const role = req.activeRole!;
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize || 20)));
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
 
-    if (!textContent?.trim() && !pdfBase64) {
-      res.status(400).json({ error: 'Provide offer text or upload a PDF/image offer document.' });
-      return;
+    let scoped = db.integrityCases;
+    if (role === 'candidate') {
+      scoped = scoped.filter((c) => c.submittedByUserId === user.id);
+    } else if (role === 'hr' || role === 'company_admin') {
+      scoped = scoped.filter(
+        (c) => c.submittedByUserId === user.id || c.organizationId === user.organizationId
+      );
     }
+    if (statusFilter && statusFilter !== 'all') {
+      scoped = scoped.filter((c) => c.recommendedOutcome === statusFilter);
+    }
+    if (q) {
+      scoped = scoped.filter(
+        (c) =>
+          c.fileName.toLowerCase().includes(q) ||
+          (c.matchedOfferCode || '').toLowerCase().includes(q) ||
+          c.extractedFields.companyName.toLowerCase().includes(q) ||
+          c.extractedFields.candidateName.toLowerCase().includes(q)
+      );
+    }
+    const start = (page - 1) * pageSize;
+    res.json({
+      items: scoped.slice(start, start + pageSize),
+      total: scoped.length,
+      page,
+      pageSize,
+    });
+  });
 
-    const rawInput: string | Buffer = pdfBase64
-      ? Buffer.from(pdfBase64, 'base64')
-      : textContent!.trim();
+  app.post(
+    '/api/offerintegrity/analyze',
+    requireAuth,
+    applyRateLimit(sensitiveActionLimiter, 'offerintegrity'),
+    async (req: AuthedRequest, res) => {
+      const user = req.authUser!;
+      const db = getDb();
+      const { fileName, textContent, pdfBase64, mimeType, useGeminiExtraction } = req.body as {
+        fileName?: string;
+        textContent?: string;
+        pdfBase64?: string;
+        mimeType?: string;
+        useGeminiExtraction?: boolean;
+      };
 
-    let extracted = textContent
-      ? parseStructuredOfferText(textContent, fileName || 'submitted-offer.txt')
-      : parseStructuredOfferText('', fileName || 'submitted-offer.pdf');
+      const uploadCheck = validateOfferUploadPayload({
+        fileName,
+        textContent,
+        pdfBase64,
+        mimeType,
+      });
+      if (!uploadCheck.ok) {
+        res.status(uploadCheck.statusCode).json({ error: uploadCheck.error });
+        return;
+      }
 
-    if (useGeminiExtraction || pdfBase64) {
-      try {
-        extracted = await extractOfferFieldsWithGemini({
-          textContent,
-          pdfBase64,
-          mimeType: mimeType || 'application/pdf',
-        });
-      } catch (err) {
-        if (pdfBase64 && !textContent) {
-          res.status(502).json({
-            error:
-              err instanceof Error
-                ? `Gemini PDF extraction failed: ${err.message}`
-                : 'Gemini PDF extraction failed.',
+      let extracted = textContent?.trim()
+        ? parseStructuredOfferText(textContent.trim(), uploadCheck.sanitizedFileName)
+        : parseStructuredOfferText('', uploadCheck.sanitizedFileName);
+
+      if (useGeminiExtraction || pdfBase64) {
+        try {
+          extracted = await extractOfferFieldsWithGemini({
+            textContent: textContent?.trim(),
+            pdfBase64: pdfBase64?.trim(),
+            mimeType: uploadCheck.resolvedMimeType,
           });
-          return;
+        } catch (err) {
+          if (pdfBase64 && !textContent?.trim()) {
+            res.status(502).json({
+              error:
+                err instanceof Error
+                  ? `Gemini document extraction unavailable: ${err.message}`
+                  : 'Gemini document extraction unavailable.',
+            });
+            return;
+          }
         }
       }
+
+      const integrityCase = runOfferIntegrityComparison({
+        caseId: `oic-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        submittedByUserId: user.id,
+        submittedByName: user.name,
+        fileName: uploadCheck.sanitizedFileName,
+        rawBytesOrText: uploadCheck.rawBytesOrText,
+        extractedFields: extracted,
+        authoritativeOffers: db.offers,
+        existingCases: db.integrityCases,
+      });
+
+      db.integrityCases.unshift(integrityCase);
+      recordAudit({
+        actor: user,
+        role: req.activeRole!,
+        action: 'OFFERINTEGRITY_SCAN',
+        resourceType: 'integrity_case',
+        resourceId: integrityCase.id,
+        detail: `Scanned "${integrityCase.fileName}" (${integrityCase.recommendedOutcome}). Hash matched: ${integrityCase.hashMatched}.`,
+      });
+      persistAll();
+      res.status(201).json(integrityCase);
     }
-
-    const integrityCase = runOfferIntegrityComparison({
-      caseId: `oic-${Date.now()}`,
-      submittedByUserId: user.id,
-      submittedByName: user.name,
-      fileName: fileName || 'offer-document.txt',
-      rawBytesOrText: rawInput,
-      extractedFields: extracted,
-      authoritativeOffers: db.offers,
-      existingCases: db.integrityCases,
-    });
-
-    db.integrityCases.unshift(integrityCase);
-    recordAudit({
-      actor: user,
-      role: req.activeRole!,
-      action: 'OFFERINTEGRITY_SCAN',
-      resourceType: 'integrity_case',
-      resourceId: integrityCase.id,
-      detail: `Scanned "${integrityCase.fileName}" (${integrityCase.recommendedOutcome}). Hash matched: ${integrityCase.hashMatched}.`,
-    });
-    persistAll();
-    res.status(201).json(integrityCase);
-  });
+  );
 
   app.post('/api/offerintegrity/:id/decision', requireAuth, requireRole(['hr', 'company_admin', 'platform_admin']), (req: AuthedRequest, res) => {
     const user = req.authUser!;
@@ -3655,10 +3827,25 @@ export function createApiApp() {
       res.status(404).json({ error: 'Verification case not found.' });
       return;
     }
+    if (
+      req.activeRole !== 'platform_admin' &&
+      item.organizationId &&
+      item.organizationId !== user.organizationId &&
+      item.submittedByUserId !== user.id
+    ) {
+      res.status(403).json({
+        error: 'Access denied: you can only review integrity cases scoped to your organization.',
+      });
+      return;
+    }
     const { decision, rationale } = req.body as {
       decision: OfferIntegrityStatus;
       rationale?: string;
     };
+    if (!isValidEnumValue(decision, OFFER_INTEGRITY_STATUSES)) {
+      res.status(400).json({ error: 'Invalid verification decision status.' });
+      return;
+    }
     if (!rationale?.trim()) {
       res.status(400).json({ error: 'Human reviewer rationale is required.' });
       return;
@@ -3958,7 +4145,11 @@ export function createApiApp() {
       res.status(403).json({ error: 'Cross-organization authorization change forbidden.' });
       return;
     }
-    const { status } = req.body as { status: 'active' | 'revoked' | 'suspended' };
+    const { status } = req.body as { status?: 'active' | 'revoked' | 'suspended' };
+    if (!isValidEnumValue(status, ['active', 'revoked', 'suspended'])) {
+      res.status(400).json({ error: 'Issuer status must be active, suspended, or revoked.' });
+      return;
+    }
     record.status = status;
     const member = db.users.find((u) => u.id === record.userId);
     if (member) {
@@ -4025,6 +4216,35 @@ export function createApiApp() {
   // PLATFORM ADMIN: GOVERNANCE, FRAUD & APPEALS
   // ==========================================
 
+  app.get('/api/audit-events', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize || 20)));
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+
+    let events = db.auditEvents;
+    if (action && action !== 'all') {
+      events = events.filter((ev) => ev.action === action);
+    }
+    if (q) {
+      events = events.filter(
+        (ev) =>
+          ev.action.toLowerCase().includes(q) ||
+          ev.detail.toLowerCase().includes(q) ||
+          ev.actorName.toLowerCase().includes(q) ||
+          ev.resourceId.toLowerCase().includes(q)
+      );
+    }
+    const start = (page - 1) * pageSize;
+    res.json({
+      items: events.slice(start, start + pageSize),
+      total: events.length,
+      page,
+      pageSize,
+    });
+  });
+
   app.post('/api/admin/organizations/:id/review', requireAuth, requireRole(['platform_admin']), (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
@@ -4035,9 +4255,13 @@ export function createApiApp() {
       return;
     }
     const { status, reviewReason } = req.body as {
-      status: 'verified' | 'rejected' | 'suspended';
+      status?: 'verified' | 'rejected' | 'suspended';
       reviewReason?: string;
     };
+    if (!isValidEnumValue(status, ['verified', 'rejected', 'suspended'])) {
+      res.status(400).json({ error: 'Organization review status must be verified, suspended, or rejected.' });
+      return;
+    }
     if (!reviewReason?.trim()) {
       res.status(400).json({ error: 'Review reason is required for audit compliance.' });
       return;
@@ -4077,52 +4301,69 @@ export function createApiApp() {
     res.json(org);
   });
 
-  app.post('/api/fraud-reports', requireAuth, (req: AuthedRequest, res) => {
-    const user = req.authUser!;
-    const db = getDb();
-    const { targetType, targetId, targetLabel, relatedOfferCode, integrityCaseId, reasonSummary, evidenceDetails } =
-      req.body as {
-        targetType?: 'offer_document' | 'organization' | 'candidate' | 'hr_member';
-        targetId?: string;
-        targetLabel?: string;
-        relatedOfferCode?: string;
-        integrityCaseId?: string;
-        reasonSummary?: string;
-        evidenceDetails?: string;
+  app.post(
+    '/api/fraud-reports',
+    requireAuth,
+    applyRateLimit(sensitiveActionLimiter, 'fraud_reports'),
+    (req: AuthedRequest, res) => {
+      const user = req.authUser!;
+      const db = getDb();
+      const { targetType, targetId, targetLabel, relatedOfferCode, integrityCaseId, reasonSummary, evidenceDetails } =
+        req.body as {
+          targetType?: 'offer_document' | 'organization' | 'candidate' | 'hr_member';
+          targetId?: string;
+          targetLabel?: string;
+          relatedOfferCode?: string;
+          integrityCaseId?: string;
+          reasonSummary?: string;
+          evidenceDetails?: string;
+        };
+      const resolvedTargetType = targetType || 'offer_document';
+      if (
+        !isValidEnumValue(resolvedTargetType, [
+          'offer_document',
+          'organization',
+          'candidate',
+          'hr_member',
+        ])
+      ) {
+        res.status(400).json({ error: 'Invalid fraud report target category.' });
+        return;
+      }
+      if (!targetLabel?.trim() || !reasonSummary?.trim()) {
+        res.status(400).json({ error: 'Target label and reason summary are required.' });
+        return;
+      }
+      const report = {
+        id: `fr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        reporterId: user.id,
+        reporterName: user.name,
+        targetType: resolvedTargetType,
+        targetId: targetId || `ref-${Date.now()}`,
+        targetLabel: targetLabel.trim(),
+        relatedOfferCode: relatedOfferCode?.trim(),
+        integrityCaseId,
+        reasonSummary: reasonSummary.trim(),
+        evidenceDetails: evidenceDetails?.trim() || 'Submitted via OFRION Portal.',
+        status: 'submitted' as const,
+        investigationNotes: [
+          `${new Date().toISOString().slice(0, 10)}: Report logged by ${user.name}. Pending human investigation.`,
+        ],
+        createdAt: new Date().toISOString(),
       };
-    if (!targetLabel?.trim() || !reasonSummary?.trim()) {
-      res.status(400).json({ error: 'Target label and reason summary are required.' });
-      return;
+      db.fraudReports.unshift(report);
+      recordAudit({
+        actor: user,
+        role: req.activeRole!,
+        action: 'FRAUD_REPORT_SUBMITTED',
+        resourceType: 'fraud_report',
+        resourceId: report.id,
+        detail: `Submitted report on "${report.targetLabel}": ${report.reasonSummary}`,
+      });
+      persistAll();
+      res.status(201).json(report);
     }
-    const report = {
-      id: `fr-${Date.now()}`,
-      reporterId: user.id,
-      reporterName: user.name,
-      targetType: targetType || 'offer_document',
-      targetId: targetId || `ref-${Date.now()}`,
-      targetLabel: targetLabel.trim(),
-      relatedOfferCode: relatedOfferCode?.trim(),
-      integrityCaseId,
-      reasonSummary: reasonSummary.trim(),
-      evidenceDetails: evidenceDetails?.trim() || 'Submitted via OFRION Portal.',
-      status: 'submitted' as const,
-      investigationNotes: [
-        `${new Date().toISOString().slice(0, 10)}: Report logged by ${user.name}. Pending human investigation.`,
-      ],
-      createdAt: new Date().toISOString(),
-    };
-    db.fraudReports.unshift(report);
-    recordAudit({
-      actor: user,
-      role: req.activeRole!,
-      action: 'FRAUD_REPORT_SUBMITTED',
-      resourceType: 'fraud_report',
-      resourceId: report.id,
-      detail: `Submitted report on "${report.targetLabel}": ${report.reasonSummary}`,
-    });
-    persistAll();
-    res.status(201).json(report);
-  });
+  );
 
   app.post('/api/admin/fraud-reports/:id/decide', requireAuth, requireRole(['platform_admin']), (req: AuthedRequest, res) => {
     const user = req.authUser!;
@@ -4133,10 +4374,14 @@ export function createApiApp() {
       return;
     }
     const { status, decisionRationale, addToRestrictedBlacklist } = req.body as {
-      status: 'under_investigation' | 'substantiated' | 'dismissed';
+      status?: 'under_investigation' | 'substantiated' | 'dismissed';
       decisionRationale?: string;
       addToRestrictedBlacklist?: boolean;
     };
+    if (!isValidEnumValue(status, ['under_investigation', 'substantiated', 'dismissed'])) {
+      res.status(400).json({ error: 'Fraud report decision must be under_investigation, substantiated, or dismissed.' });
+      return;
+    }
     if (!decisionRationale?.trim()) {
       res.status(400).json({ error: 'Decision rationale is required.' });
       return;
@@ -4149,7 +4394,7 @@ export function createApiApp() {
     );
 
     if (status === 'substantiated' && addToRestrictedBlacklist) {
-      const blId = `bl-${Date.now()}`;
+      const blId = `bl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
       report.blacklistedRecordId = blId;
       db.blacklistRecords.unshift({
         id: blId,
@@ -4195,7 +4440,13 @@ export function createApiApp() {
       resolutionNote?: string;
     };
 
-    if (action === 'uphold' || action === 'overturn') {
+    const resolvedAction = action || 'submit';
+    if (!isValidEnumValue(resolvedAction, ['submit', 'uphold', 'overturn'])) {
+      res.status(400).json({ error: 'Invalid appeal action.' });
+      return;
+    }
+
+    if (resolvedAction === 'uphold' || resolvedAction === 'overturn') {
       if (req.activeRole !== 'platform_admin') {
         res.status(403).json({ error: 'Only Platform Administrators can resolve appeals.' });
         return;
@@ -4205,10 +4456,14 @@ export function createApiApp() {
         res.status(404).json({ error: 'Appeal entry not found.' });
         return;
       }
-      appeal.status = action === 'overturn' ? 'overturned' : 'upheld';
+      if (appeal.status !== 'pending_review') {
+        res.status(409).json({ error: 'This appeal has already been resolved.' });
+        return;
+      }
+      appeal.status = resolvedAction === 'overturn' ? 'overturned' : 'upheld';
       appeal.resolutionNote = resolutionNote?.trim() || `Appeal ${appeal.status} by ${user.name}.`;
       appeal.resolvedAt = new Date().toISOString();
-      bl.status = action === 'overturn' ? 'lifted_after_appeal' : 'active_restriction';
+      bl.status = resolvedAction === 'overturn' ? 'lifted_after_appeal' : 'active_restriction';
       recordAudit({
         actor: user,
         role: req.activeRole!,
@@ -4222,13 +4477,17 @@ export function createApiApp() {
       return;
     }
 
+    if (bl.status === 'lifted_after_appeal') {
+      res.status(409).json({ error: 'Restriction has already been lifted after appeal.' });
+      return;
+    }
     if (!explanation?.trim()) {
       res.status(400).json({ error: 'Appeal explanation is required.' });
       return;
     }
     bl.status = 'under_appeal';
     bl.appeals.push({
-      id: `app-${Date.now()}`,
+      id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       appellantName: user.name,
       explanation: explanation.trim(),
       supportingEvidence: supportingEvidence?.trim() || 'Submitted for review',
@@ -4237,6 +4496,14 @@ export function createApiApp() {
     });
     persistAll();
     res.json(bl);
+  });
+
+  // Global sanitized error handler — never expose internal stack traces to callers
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled API error:', err instanceof Error ? err.message : err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'An unexpected server error occurred. Please try again.' });
+    }
   });
 
   return app;

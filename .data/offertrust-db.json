@@ -10,7 +10,7 @@
         "candidate"
       ],
       "primaryRole": "candidate",
-      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKUIlAVk5jfDuv9nuYCHWGS46vG3G\nIMqNR+doO+llVM5pTphit/ZV2UDeS/IXVLrLum2dcX+satRojks8ACN+GA==\n-----END PUBLIC KEY-----\n"
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEERwSF2138+Aux3AKXjgUxmWntcQA\nyzFLnT0ifSs4AfCzgmIf12nkq1GmuOD0eNNGciQPLvwOMiD9ORySLAihOQ==\n-----END PUBLIC KEY-----\n"
     },
     {
       "id": "user-priya",
@@ -211,8 +211,8 @@
       "keyId": "key-acme-p256-2026-01",
       "organizationId": "org-acme",
       "algorithm": "ECDSA-P256-SHA256",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyPisCIJPWkilWL4uv31fxAYFS2tb\n8+5znfT068yf759iZtTUoAAy86X6S/dG90O15U2nbeuty64O/J8ueKi8WQ==\n-----END PUBLIC KEY-----\n",
-      "fingerprint": "2cccf2860a86de5b",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmYj3mNNVq5EtDzkDdlbt2yKMphrS\n7lwvtiyIA2pgmhUEO41+XKEdIiolutkuPuWF/MuFaA3LtQvrGUpKUM26dw==\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "2e7fa2f76f253b58",
       "status": "active",
       "createdAt": "2026-09-15T10:00:00.000Z"
     },
@@ -220,8 +220,8 @@
       "keyId": "key-razor-p256-2026-01",
       "organizationId": "org-razoredge",
       "algorithm": "ECDSA-P256-SHA256",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN+xpeeb89icifcCgzNdj1lS1wuAp\nNaXMiR/LcrhTln98etCiiBOL4wRLOXhcA7ZqPJCR/lp0XYJEW/Nbqukjjw==\n-----END PUBLIC KEY-----\n",
-      "fingerprint": "0fa14f5e50058450",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEk6zYp1iEWu+VM5dI2y9HQhvhg9z/\nFH2eSqi/ZIDPtNujAjcEDodkaF2YO0Q/lKWUWMgmeaJUHd0uvUNyKBawbg==\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "275ede5479d1dff3",
       "status": "active",
       "createdAt": "2026-10-03T10:00:00.000Z"
     }
@@ -1492,7 +1492,7 @@
           "issuerName": "Priya Nair",
           "keyId": "key-acme-p256-2026-01",
           "documentHashSha256": "7c52204c557a08f935bc5627686f4234bd6c914aa689d22cc081aedd68ee0a4e",
-          "signatureBase64": "MEYCIQCrQspPObwquUxSCc6xEiq2Lqqrr2vj231OZWuSftxfKAIhAIQPWQ38zSCM/29gGsIfYb9Rl/hbPYueGUbIMkzBGMhc",
+          "signatureBase64": "MEQCIHbp9+FAXUafupMQ6uciB4dUy3HvO5AWg6MWBLuwzfuqAiBF60VHkJJvEXMgVDmkaJie2Swy5utvCpHSD5pEjl8diA==",
           "timestamp": "2026-11-10T11:00:00.000Z"
         },
         {
@@ -1509,7 +1509,7 @@
           "issuerName": "Priya Nair",
           "keyId": "key-acme-p256-2026-01",
           "documentHashSha256": "93b7b840238ec7bd48ff6f3e00b768ebad41ced3be497bb4c90688366d7dc993",
-          "signatureBase64": "MEUCIQCokO27GBsZz6FRfsGe0QvnjdHUSIQfKR8zvLIwlyaC3wIgDOS52SnK8j5hk5yWL+WOP6rirLGFj6SAD4dTs8UBQAY=",
+          "signatureBase64": "MEQCIH3j7AOwPkuJ5rTfG07ldPLrrap1rssDLGuG++He+i9RAiAxueZupxF1IAMt1tRmhwr4nnN53FMfb31C1fjr2Yntxw==",
           "timestamp": "2026-11-14T15:30:00.000Z"
         }
       ]
@@ -1526,7 +1526,7 @@
       "issuerName": "Acme FinTech India Pvt. Ltd.",
       "issuerKeyId": "key-acme-p256-2026-01",
       "holderUserId": "user-aarav",
-      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKUIlAVk5jfDuv9nuYCHWGS46vG3G\nIMqNR+doO+llVM5pTphit/ZV2UDeS/IXVLrLum2dcX+satRojks8ACN+GA==\n-----END PUBLIC KEY-----\n",
+      "holderPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEERwSF2138+Aux3AKXjgUxmWntcQA\nyzFLnT0ifSs4AfCzgmIf12nkq1GmuOD0eNNGciQPLvwOMiD9ORySLAihOQ==\n-----END PUBLIC KEY-----\n",
       "status": "Active",
       "issuedAt": "2026-11-14T15:35:00.000Z",
       "expiresAt": "2027-05-14T15:35:00.000Z",
@@ -1540,53 +1540,53 @@
         "exactCompensation": "₹22,00,000 CTC (Fixed ₹19,00,000 + Variable ₹2,00,000 + Joining Bonus ₹1,00,000)"
       },
       "claimDigests": {
-        "offerExists": "0ba20b969442ee550c0ee33be4a276016942f1ccc312a2319f66621b0d353653",
-        "offerStatus": "2057bfeaccbcbf1bf02f771e1e061a7d8732d8dabc9e55b8759fab97171a87c2",
-        "issuerName": "5ce3b0818e354200508fcde602f2f1ae3ca76c25a62560c205f1c75287ef5947",
-        "jobTitle": "838eee2619d8207f229827c2239aabb1a289aced5078472477ed42d53eae4d46",
-        "issueDate": "8934e80c8068364a14b5b8ef0377e298fcb3feddad7126a1bae1475e52708360",
-        "compensationBand": "09eae5bda02c124886e160f01e14ddb94d25c0522fc8e019dabadcf05f926f4b",
-        "exactCompensation": "389e4f92af65206f027dca35f5cf8ebaae42b836fcc02a91e820df65c6ff2bf9"
+        "offerExists": "41674827088aea1f7382e47310719f36d89aa20e5e3c6ecec8aa2443fb2a4753",
+        "offerStatus": "7f5bebe42acb0f0ca6fb9fb5156e264b77aa902e1bce4a8595203eba78c2db04",
+        "issuerName": "ad25c5fc2cfa007bb925a7d9f2ebdafc4a3b07caf58d3de478e3ea6d94db4089",
+        "jobTitle": "4b8a7f443868a1742f51ca57ac42c49b4f3676d9f0edfe21b93cd657a1457fcd",
+        "issueDate": "64bb3fa05ed2edba78a0cb6ce780fa44a51e31e57b34c36b89605da654e19a34",
+        "compensationBand": "ad244e84474b3b3e1f084bf98c789d272a6a2c8e945df7b5f8f97a0d9f548881",
+        "exactCompensation": "12e0c874ed786e3b43ad6be0b0a0dac001ae61e6982223a3dcaabd4efe08e239"
       },
       "disclosures": {
         "offerExists": {
-          "salt": "762ea29a2a6e497fa5bde937",
+          "salt": "001f7ae51f95229704ca0208",
           "key": "offerExists",
           "value": true
         },
         "offerStatus": {
-          "salt": "cf7ed65abc94ac0c5692c53d",
+          "salt": "df06803eb8b09099614388ef",
           "key": "offerStatus",
           "value": "Offered (Verified Active)"
         },
         "issuerName": {
-          "salt": "8daea2b369d7190d67aa3560",
+          "salt": "dfc1945abf934ea8d2bdf66e",
           "key": "issuerName",
           "value": "Acme FinTech India Pvt. Ltd."
         },
         "jobTitle": {
-          "salt": "cc61282ebb238e34f7554070",
+          "salt": "6d54bda55978337a54819fe5",
           "key": "jobTitle",
           "value": "Senior Frontend Engineer"
         },
         "issueDate": {
-          "salt": "9bcbf4f83fbe8ff27593a6bf",
+          "salt": "711ccc9cd00e009b39ec8c1f",
           "key": "issueDate",
           "value": "2026-11-10"
         },
         "compensationBand": {
-          "salt": "3693549933af4ccff925f05d",
+          "salt": "5bea5ec55f43dc3841d850aa",
           "key": "compensationBand",
           "value": "₹20L – ₹25L CTC Band"
         },
         "exactCompensation": {
-          "salt": "c4f173d12951cbaacc1b571a",
+          "salt": "108fd9f5808d4276c4e258e8",
           "key": "exactCompensation",
           "value": "₹22,00,000 CTC (Fixed ₹19,00,000 + Variable ₹2,00,000 + Joining Bonus ₹1,00,000)"
         }
       },
-      "issuerSignatureBase64": "MEYCIQCc4ctPZik0TV7PIPBMiE+iYd+vuNB4tOH75bJbRIXDmwIhAOJxJxPjRAkWB1EuzLkFCIVfYmGr7lZqo9nOuUwuVEyQ",
-      "payloadDigestHex": "bf980ae8db448fad516e8ebba4897fad5d2bd7a77a67196475e99277c4646413"
+      "issuerSignatureBase64": "MEUCIQCI8S9ZIvWllmzA6yWkex6DI+Q2Xrlw4SVfwrHJiGN1WwIgRhcRGB4ynwouo7HNK6n28b+/kf9UzQYPnXAmneFAH94=",
+      "payloadDigestHex": "652d761e6fcc4d142f13000112fde757a31553a562f4780e960281e86d412eb1"
     }
   ],
   "proofRequests": [

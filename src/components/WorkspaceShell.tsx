@@ -49,6 +49,7 @@ interface WorkspaceShellProps {
   user: UserAccount;
   activeRole: PortalRole;
   activeTab: string;
+  isDemoSession?: boolean;
   personas: PersonaOption[];
   unreadNotificationsCount?: number;
   awaitingInterviewsCount?: number;
@@ -82,7 +83,7 @@ const NAV_BY_ROLE: Record<PortalRole, NavItem[]> = {
     { id: 'talent-directory', label: 'Candidate Profiles', group: 'Recruitment', icon: UserCheck },
     { id: 'feedback', label: 'Feedback & Reviews', group: 'Recruitment', icon: ClipboardCheck },
     { id: 'offers', label: 'Offer Issuance', group: 'Recruitment', icon: FileText },
-    { id: 'offer-integrity', label: 'Fake & Duplicate Offers', group: 'Core Trust Pillars', highlighted: true, icon: FileCheck2 },
+    { id: 'offer-integrity', label: 'Offer Verification', group: 'Core Trust Pillars', highlighted: true, icon: FileCheck2 },
     { id: 'offer-proof', label: 'Consent CTC Sharing', group: 'Core Trust Pillars', highlighted: true, icon: ShieldCheck },
     { id: 'ecosystem-transparency', label: 'Transparent Ecosystem', group: 'Core Trust Pillars', highlighted: true, icon: Scale },
     { id: 'fraud-blacklist', label: 'Fraud & Blacklist', group: 'Core Trust Pillars', highlighted: true, icon: ShieldAlert },
@@ -123,6 +124,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   user,
   activeRole,
   activeTab,
+  isDemoSession = false,
   personas,
   unreadNotificationsCount = 0,
   awaitingInterviewsCount = 0,
@@ -252,6 +254,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   )}
                   <button
                     type="button"
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleTabPick(item.id)}
                     className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
@@ -293,6 +296,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleTabPick(item.id)}
                     className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
@@ -487,7 +491,28 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4">
+          {isDemoSession && (
+            <div
+              role="note"
+              className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/75 px-4 py-2 text-[11px] text-amber-950"
+            >
+              <span>
+                <strong>Demo Mode (Preview Switcher):</strong> Passwordless role switching is active for evaluating seeded workflows and does not enforce production identity authentication.
+              </span>
+              {onOpenSignIn && (
+                <button
+                  type="button"
+                  onClick={onOpenSignIn}
+                  className="font-semibold text-[#1e3a6e] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  Use Password Sign-In →
+                </button>
+              )}
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

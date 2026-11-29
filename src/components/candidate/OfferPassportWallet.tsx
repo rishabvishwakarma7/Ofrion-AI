@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   FileCheck2,
   GitCompare,
@@ -9,6 +10,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
+import {
+  isOfferExpired,
+  MAX_OFFER_UPLOAD_BYTES,
+  toVerificationDisplayStatus,
+} from '../../lib/offerTrustValidation';
 import type {
   ClaimKey,
   EmploymentOffer,
@@ -79,6 +85,7 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
   const [externalFileName, setExternalFileName] = useState('external-offer.txt');
   const [externalText, setExternalText] = useState('');
   const [scanBusy, setScanBusy] = useState(false);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -169,8 +176,22 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
+    if (file.size > MAX_OFFER_UPLOAD_BYTES) {
+      setError('Uploaded file exceeds the 5 MB maximum size limit.');
+      e.target.value = '';
+      return;
+    }
+    const lowerName = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    const isTxt = file.type === 'text/plain' || lowerName.endsWith('.txt');
+    if (!isPdf && !isTxt) {
+      setError('Unsupported file format. Please upload a .pdf or .txt document.');
+      e.target.value = '';
+      return;
+    }
     setExternalFileName(file.name);
-    if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+    if (isPdf) {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
       let binary = '';
@@ -179,7 +200,6 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
       }
       const base64 = btoa(binary);
       setScanBusy(true);
-      setError(null);
       try {
         const ic = await apiRequest<OfferIntegrityCase>('/api/offerintegrity/analyze', {
           method: 'POST',
@@ -441,15 +461,41 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
                     <strong>Kept Private:</strong>{' '}
                     {pres.hiddenClaimKeys.length > 0 ? pres.hiddenClaimKeys.join(', ') : 'None'}
                   </p>
-                  {!pres.revoked && (
+                  {!pres.revoked && confirmRevokeId !== pres.id && (
                     <button
                       type="button"
-                      onClick={() => handleRevokePresentation(pres.id)}
+                      onClick={() => setConfirmRevokeId(pres.id)}
                       className="inline-flex items-center gap-1 text-red-700 font-medium hover:underline cursor-pointer"
                     >
                       <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                       Revoke Future Access
                     </button>
+                  )}
+                  {!pres.revoked && confirmRevokeId === pres.id && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 space-y-2">
+                      <p className="text-[11px] font-medium text-red-900">
+                        Confirm revoking future verifier access to this OfferProof?
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await handleRevokePresentation(pres.id);
+                            setConfirmRevokeId(null);
+                          }}
+                          className="rounded bg-red-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-800 cursor-pointer"
+                        >
+                          Confirm Revoke
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRevokeId(null)}
+                          className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}
@@ -492,31 +538,44 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
             <p className="text-xs text-slate-600">
               Authoritative issuer-signed offers delivered directly to your verified account.
             </p>
-            {offers.map((offer) => (
-              <button
-                key={offer.id}
-                type="button"
-                onClick={() => setSelectedOfferId(offer.id)}
-                className={`w-full text-left rounded-lg border p-4 transition-colors cursor-pointer ${
-                  activeOffer?.id === offer.id
-                    ? 'border-[#1e3a6e] bg-blue-50/40'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-900">{offer.organizationName}</span>
-                  <span className="text-xs font-semibold text-emerald-700">
-                    {offer.integrityStatus}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {offer.jobTitle} · {offer.lifecycleStatus}
-                </p>
-                <p className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
-                  {offer.offerCode} · v{offer.currentVersion} · ₹{offer.totalCtcInr.toLocaleString('en-IN')}
-                </p>
-              </button>
-            ))}
+            {offers.map((offer) => {
+              const expired = isOfferExpired(offer.validUntil);
+              const dispStatus = toVerificationDisplayStatus(offer.integrityStatus, offer.validUntil);
+              return (
+                <button
+                  key={offer.id}
+                  type="button"
+                  onClick={() => setSelectedOfferId(offer.id)}
+                  className={`w-full text-left rounded-lg border p-4 transition-colors cursor-pointer ${
+                    activeOffer?.id === offer.id
+                      ? 'border-[#1e3a6e] bg-blue-50/40'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-slate-900">{offer.organizationName}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                        expired ? 'text-amber-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {expired ? (
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {dispStatus}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {offer.jobTitle} · {offer.lifecycleStatus}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
+                    {offer.offerCode} · v{offer.currentVersion} · ₹{offer.totalCtcInr.toLocaleString('en-IN')}
+                  </p>
+                </button>
+              );
+            })}
           </div>
 
           {focusSection !== 'integrity' && offerIntegrityScanner}
@@ -524,28 +583,52 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
 
         {/* Right: Active Offer Details + OfferChange Radar */}
         <div className="lg:col-span-7 space-y-5">
-          {activeOffer && (
+          {activeOffer && (() => {
+            const activeExpired = isOfferExpired(activeOffer.validUntil);
+            const activeLifecycle = activeOffer.lifecycleStatus;
+            return (
             <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
                   <p className="text-xs font-medium text-slate-500">
-                    {activeOffer.organizationName} · {activeOffer.offerCode}
+                    {activeOffer.organizationName} · {activeOffer.offerCode} · Valid until{' '}
+                    <span className="font-mono">{activeOffer.validUntil}</span>
                   </p>
-                  <h2 className="mt-1 text-xl font-bold text-slate-900">{activeOffer.jobTitle}</h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-bold text-slate-900">{activeOffer.jobTitle}</h2>
+                    {activeExpired && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                        Expired
+                      </span>
+                    )}
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                      Status: {activeLifecycle}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleLifecycle(activeOffer.id, 'Accepted')}
-                    disabled={activeOffer.lifecycleStatus === 'Accepted'}
+                    disabled={activeLifecycle !== 'Offered' || activeExpired}
                     className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                   >
                     Accept Offer
                   </button>
+                  {activeLifecycle === 'Accepted' && (
+                    <button
+                      type="button"
+                      onClick={() => handleLifecycle(activeOffer.id, 'Joined')}
+                      className="rounded-lg bg-[#1e3a6e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#162d57] cursor-pointer"
+                    >
+                      Mark Joined
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleLifecycle(activeOffer.id, 'Declined')}
-                    disabled={activeOffer.lifecycleStatus === 'Declined'}
+                    disabled={activeLifecycle !== 'Offered'}
                     className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                   >
                     Decline
@@ -609,7 +692,8 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 
