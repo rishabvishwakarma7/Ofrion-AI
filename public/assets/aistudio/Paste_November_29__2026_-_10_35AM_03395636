@@ -1,0 +1,1651 @@
+# **OfferTrust — Product Requirements Document (PRD v1.0)**
+
+Product blueprint finalized
+
+Advanced prototype
+
+# **OfferTrust**
+
+## **From Career Preparation to Cryptographically Verified Hiring.**
+
+Product strategy • Functional requirements • Architecture • Security • Implementation roadmap
+
+| Product attribute       | Decision                                       |
+| ----------------------- | ---------------------------------------------- |
+| Product type            | B2B2C recruitment SaaS                         |
+| Primary market          | Indian startups and HR teams                   |
+| Development             | Solo developer                                 |
+| Development environment | Google AI Studio                               |
+| Frontend                | React + TypeScript                             |
+| Backend                 | Node.js                                        |
+| Database                | Firebase / Firestore                           |
+| AI                      | Gemini API                                     |
+| Core differentiator     | OfferIntegrity + OfferProof                    |
+| Candidate experience    | Integrated Resume Builder + ATS + AI Interview |
+| Company experience      | Issuer identity + offer management             |
+| Long-term vision        | Connected recruitment trust network            |
+
+This PRD combines your finalized decisions with the original PromptWars OfferTrust requirements.
+
+The original challenge specifically calls for candidate, HR, company and administrator portals, offer verification, consent-based compensation sharing, transparency, fraud reporting, investigation and appeals. These remain foundational requirements—not optional features.&#x20;
+
+PromptWars_2026_Problem_Statement_OfferTrust.pdf
+
+
+
+## **1. Product vision**
+
+**OfferTrust is an AI-powered recruitment ecosystem that connects career preparation, candidate evaluation, offer management and cryptographic offer verification.**
+
+It will help candidates prepare for employment, help HR teams conduct recruitment, and help companies issue and verify genuine offers.
+
+The central product promise:
+
+> A candidate should be able to demonstrate their skills, receive an authentic offer, and prove the offer's validity without unnecessarily exposing private documents or salary information.
+
+### **The three product pillars**
+
+**Career Intelligence**
+
+Resume builder, ATS analysis, interview preparation and career tracking.
+
+**Recruitment Intelligence**
+
+Candidate screening, AI interviews, recruitment management and analytics.
+
+**Trust Infrastructure**
+
+Document integrity, digital credentials, OfferProof and issuer verification.
+
+## **2. Product objectives**
+
+| Objective                      | Expected outcome                                               |
+| ------------------------------ | -------------------------------------------------------------- |
+| Improve candidate readiness    | Candidates can create resumes and practice interviews          |
+| Improve recruitment efficiency | HR can screen, assess and manage applicants                    |
+| Establish issuer authenticity  | Companies can authorize and digitally sign offers              |
+| Detect document manipulation   | Modified and inconsistent offers are identified                |
+| Protect candidate privacy      | Selected claims can be proved without sharing the complete PDF |
+| Establish a trust network      | Multiple participating companies can verify issuer credentials |
+| Improve placement transparency | Authorized partners can access aggregated placement insights   |
+
+### **Target stakeholders**
+
+**Primary customers:** Indian startups, small and medium businesses, recruitment agencies and HR teams.
+
+**End users:** Candidates, recruiters, interviewers, company administrators and verification teams.
+
+**Network partners:** Colleges, placement cells and participating employers.
+
+### **Business model**
+
+| Customer          | Proposed model                                  |
+| ----------------- | ----------------------------------------------- |
+| Candidates        | Free career tools and Offer Passport            |
+| Startups          | Monthly or annual subscription                  |
+| Growing companies | Team-based subscription and verification quotas |
+| Enterprises       | API access, integrations and custom workflows   |
+| Institutions      | Placement partnership plans                     |
+
+Pricing should be validated after the pilot. We should not build payment infrastructure during the initial core prototype.
+
+# **3. Application structure**
+
+OfferTrust will have four workspaces, with three primary customer portals and one internal administration portal.
+
+## **Four-workspace architecture**
+
+**Candidate Portal**
+
+Career preparation, applications, resume, interviews and Offer Passport.
+
+**HR Portal**
+
+Hiring, screening, interviews, offer management and verification.
+
+**Company Portal**
+
+Organization identity, HR permissions, issuer credentials and offer registry.
+
+**Platform Admin**
+
+Approvals, fraud investigations, issuer registry and system governance.
+
+Users may hold multiple memberships, but permissions must be granted independently. A candidate who joins a company should not automatically become an authorized issuer or administrator.
+
+## **3.1 Complete Product Requirements Document**
+
+# OFFERTRUST
+
+## Product Requirements Document (PRD v1.0)
+
+**Product:** OfferTrust — AI-Powered Recruitment and Verification Platform\
+**Market:** Indian startups, HR teams and recruitment organizations\
+**Product model:** B2B2C SaaS\
+**Development model:** Solo developer\
+**Development environment:** Google AI Studio\
+**Document status:** Product scope approved; implementation pending
+
+---
+
+# 1. PRODUCT OVERVIEW
+
+## 1.1 Product Vision
+
+OfferTrust is an integrated recruitment ecosystem connecting candidates, HR professionals and companies.
+
+The platform combines:
+
+- AI-powered resume building and analysis.
+- Candidate interview preparation.
+- HR candidate screening and AI-assisted interviews.
+- Organization and issuer verification.
+- AI-assisted offer-letter integrity analysis.
+- Cryptographically verifiable Offer Passports.
+- Privacy-preserving compensation verification.
+- Recruitment analytics and fraud investigation.
+
+## 1.2 Core Value Proposition
+
+"From Career Preparation to Cryptographically Verified Hiring."
+
+Candidates prepare for employment, companies recruit through structured workflows, and every participating organization can issue and verify authentic recruitment offers.
+
+## 1.3 Primary Differentiation
+
+OfferTrust will have two flagship products:
+
+### OfferIntegrity
+
+An intelligent document investigation system that identifies suspicious offer-letter modifications, compares offer versions and checks documents against authenticated issuer records.
+
+### OfferProof
+
+A cryptographic proof-sharing mechanism that allows candidates to prove selected information about an issuer-confirmed offer without sending the complete original offer PDF.
+
+Other modules support these two flagship capabilities.
+
+---
+
+# 2. USER PERSONAS AND PERMISSIONS
+
+## 2.1 Candidate
+
+Goals:
+
+- Prepare a professional resume.
+- Understand resume compatibility with job descriptions.
+- Practice interviews.
+- Find and apply to participating company jobs.
+- Manage recruitment applications.
+- Receive and manage verified offers.
+- Control access to personal and compensation information.
+
+## 2.2 HR Professional
+
+Goals:
+
+- Publish job openings.
+- Manage candidate applications.
+- Analyze resumes.
+- Conduct interviews.
+- Compare candidate skills against job requirements.
+- Issue and verify recruitment offers.
+- Review authorized OfferProof presentations.
+
+## 2.3 Company Administrator
+
+Goals:
+
+- Register and establish organization identity.
+- Manage HR employees.
+- Authorize offer issuers.
+- Maintain offer templates.
+- Digitally issue and amend offers.
+- Control company signing credentials.
+- Review company recruitment activity.
+
+## 2.4 Platform Administrator
+
+Goals:
+
+- Review organization applications.
+- Manage trusted issuers.
+- Investigate suspicious documents.
+- Manage fraud reports and appeals.
+- Monitor verification activity.
+- Maintain platform policies and audit records.
+
+## 2.5 Placement Partner
+
+A future institution-level role for colleges and placement cells.
+
+Goals:
+
+- Manage authorized student placement records.
+- Monitor company participation.
+- Review aggregate placement data.
+- Support candidate onboarding.
+
+---
+
+# 3. CANDIDATE PORTAL — FUNCTIONAL REQUIREMENTS
+
+## 3.1 Candidate Dashboard
+
+Display:
+
+- Profile completion.
+- Resume status.
+- Resume analysis history.
+- Upcoming interviews.
+- Active applications.
+- Interview performance history.
+- Received offers.
+- Verified offers.
+- Pending verification.
+- Offer Passport status.
+
+## 3.2 Career Studio — Integrated Resume Builder
+
+Rebuild the existing Resume Builder functionality natively inside OfferTrust.
+
+Features:
+
+1. Create resume from scratch.
+2. Import an existing PDF resume for parsing.
+3. Structured profile editor.
+4. Professional summary generator.
+5. Education section.
+6. Experience section.
+7. Skills and technical competencies.
+8. Projects and portfolio.
+9. Certifications.
+10. Achievements.
+11. Internship experience.
+12. Multiple resume templates.
+13. Resume preview.
+14. Save multiple resume versions.
+15. PDF export.
+16. ATS-friendly formatting.
+17. Job-specific resume tailoring.
+
+AI assistance:
+
+- Improve bullet points.
+- Rewrite weak descriptions.
+- Convert responsibilities into measurable achievements when the user supplies accurate supporting details.
+- Identify missing sections.
+- Suggest relevant keywords from a job description.
+- Detect spelling and grammar issues.
+
+Requirements:
+
+- Never invent experience, certifications or achievements.
+- Preserve user-entered information.
+- Require approval before applying AI-generated edits.
+- Maintain version history.
+
+## 3.3 ATS Resume Analyzer
+
+Input:
+
+- Resume PDF or structured resume.
+- Job description.
+- Optional target job title.
+
+Analysis:
+
+- Resume parsing.
+- Required skill detection.
+- Preferred skill detection.
+- Keyword matching.
+- Experience relevance.
+- Education requirement matching.
+- Resume completeness.
+- Formatting and parsing issues.
+- Missing information.
+
+Output:
+
+- Transparent compatibility score.
+- Matched requirements.
+- Missing requirements.
+- Relevant experience evidence.
+- Formatting issues.
+- Recommended improvements.
+- Skill gaps.
+
+The score must use a documented methodology. It must not be described as an official score from all commercial ATS platforms or a guarantee of shortlisting.
+
+Candidates must be able to inspect the reason behind each recommendation.
+
+## 3.4 Candidate AI Interview Coach
+
+Interview types:
+
+- HR interview.
+- Technical interview.
+- Behavioral interview.
+- Coding interview preparation.
+- Role-specific mock interview.
+- Resume-based interview.
+- Job-description-based interview.
+
+Capabilities:
+
+- Text-based practice.
+- Voice-based practice.
+- Optional video-based practice.
+- Follow-up questions.
+- Difficulty adjustment.
+- Interview transcript.
+- Answer evaluation.
+- Suggested improved answers.
+- Learning recommendations.
+
+Evaluation criteria:
+
+- Technical correctness.
+- Conceptual understanding.
+- Problem-solving approach.
+- Relevance.
+- Communication clarity.
+- Completeness of answer.
+
+Provide question-by-question explanations and actionable feedback.
+
+Do not use appearance, emotion recognition, accent or facial expressions as proxies for candidate competence.
+
+## 3.5 Job and Application Management
+
+- Browse participating company vacancies.
+- View job requirements.
+- Save jobs.
+- Apply using a selected resume version.
+- Track application status.
+- Receive interview notifications.
+- Review scheduled interviews.
+- Withdraw applications.
+- Maintain application history.
+
+Application statuses:
+
+- Applied.
+- Under review.
+- Shortlisted.
+- Interview scheduled.
+- Assessment pending.
+- Selected.
+- Rejected.
+- Withdrawn.
+
+## 3.6 Candidate Offer Passport
+
+Central place for all candidate offer records.
+
+Features:
+
+- Receive company-issued offers.
+- Upload externally issued PDFs.
+- View offer details.
+- Compare offer versions.
+- Track verification.
+- Generate verification credentials.
+- View offer history.
+- Manage sharing permissions.
+- Generate OfferProof presentations.
+
+Offer statuses and employment lifecycle must be kept separate.
+
+## 3.7 OfferProof Candidate Wallet
+
+- View credentials issued to the candidate.
+- Select claims for disclosure.
+- Generate a verifier-specific presentation.
+- Bind presentation to a verifier challenge.
+- Set presentation expiry.
+- Review previously shared proofs.
+- Revoke future sharing permissions.
+- View verification history.
+
+The candidate must understand that revoking future access cannot erase information already viewed or copied by a verifier.
+
+---
+
+# 4. HR / RECRUITER PORTAL — FUNCTIONAL REQUIREMENTS
+
+## 4.1 HR Dashboard
+
+Display:
+
+- Active job openings.
+- Total applications.
+- Candidates under review.
+- Shortlisted candidates.
+- Upcoming interviews.
+- Interview completion.
+- Offers issued.
+- Pending verifications.
+- OfferProof requests.
+- Recruitment funnel analytics.
+
+## 4.2 Job Management
+
+- Create job openings.
+- Edit job descriptions.
+- Define minimum qualifications.
+- Define required skills.
+- Define preferred skills.
+- Configure experience requirements.
+- Set location and employment type.
+- Define compensation range.
+- Publish, pause or close openings.
+
+Only authorized organization members may publish jobs for that organization.
+
+## 4.3 AI Resume Screening
+
+Input:
+
+- Job description.
+- Candidate applications.
+- Resume versions.
+
+Analysis:
+
+- Skill match.
+- Relevant experience.
+- Education requirements.
+- Required certifications.
+- Missing mandatory requirements.
+- Resume evidence extraction.
+- Potential inconsistencies requiring review.
+
+Results:
+
+- Explainable match indicators.
+- Candidate comparison.
+- Evidence supporting each match.
+- Missing requirement explanations.
+- Human review queue.
+
+AI recommendations must not independently reject candidates.
+
+## 4.4 HR AI Interview Platform
+
+Two interview modes:
+
+**A. Candidate practice**
+
+Candidates practice independently using their Career Studio.
+
+**B. HR-led AI-assisted evaluation**
+
+Recruiters create structured interviews using:
+
+- Job requirements.
+- Competency rubrics.
+- Technical questions.
+- Behavioral questions.
+- Role-specific question banks.
+- Follow-up question settings.
+
+Interview features:
+
+- Text interviews.
+- Voice interviews.
+- Optional video interviews.
+- Transcription.
+- Answer evaluation.
+- Interview scorecards.
+- Recruiter feedback.
+- Interviewer collaboration.
+- Structured reports.
+
+The AI should evaluate recorded answers against predefined job-related rubrics and display the evidence for its recommendations.
+
+Recordings require appropriate candidate notice and consent. Provide accessible alternatives and human review.
+
+## 4.5 Candidate Pipeline
+
+Stages:
+
+- New application.
+- Under review.
+- Shortlisted.
+- Assessment.
+- Interview.
+- Final evaluation.
+- Selected.
+- Rejected.
+
+Features:
+
+- Search and filters.
+- Candidate comparison.
+- Recruiter notes.
+- Interview feedback.
+- Application history.
+- Stage notifications.
+
+## 4.6 Offer Management
+
+- Create offer.
+- Select approved template.
+- Enter candidate details.
+- Define salary structure.
+- Define joining date.
+- Add benefits.
+- Select authorized issuer.
+- Submit for company approval.
+- Issue digitally signed offer.
+- Track acceptance.
+- Create amendments.
+- Withdraw offers with reason and audit history.
+
+HR representatives must have appropriate issuer authorization to digitally sign an offer.
+
+## 4.7 OfferIntegrity HR Console
+
+- Review submitted offer PDFs.
+- View extracted document information.
+- Compare document versions.
+- Compare against company records.
+- Examine document fingerprints.
+- Review AI anomalies.
+- Request issuer confirmation.
+- Generate verification cases.
+- Escalate suspicious documents.
+- Record human decisions.
+
+## 4.8 OfferProof Verification Console
+
+HR can:
+
+- Create a verification request.
+- Specify the purpose.
+- Request selected credential claims.
+- Send a challenge to a candidate.
+- Receive a cryptographic presentation.
+- Validate the issuer signature.
+- Validate holder binding.
+- Check credential status.
+- View disclosed claims.
+- Record verification results.
+
+HR must not be able to retrieve hidden claims from a selective-disclosure presentation.
+
+---
+
+# 5. COMPANY PORTAL — FUNCTIONAL REQUIREMENTS
+
+## 5.1 Organization Onboarding
+
+- Organization registration.
+- Business contact information.
+- Official domain.
+- Website.
+- Organization identity evidence.
+- Authorized representative.
+- Verification application.
+- Admin review.
+- Organization verification status.
+
+Email-domain control is supporting evidence, not sufficient proof of legal company identity.
+
+## 5.2 HR Team Management
+
+- Invite HR members.
+- Approve membership.
+- Assign roles.
+- Suspend membership.
+- Remove access.
+- View organization activity.
+- Maintain authorization history.
+
+## 5.3 Authorized Issuer Registry
+
+Maintain a list of individuals permitted to issue or sign company offers.
+
+Information:
+
+- Issuer identity.
+- Organization membership.
+- Authorization role.
+- Public verification key reference.
+- Key validity.
+- Authorization period.
+- Revocation status.
+
+## 5.4 Cryptographic Key Management
+
+- Generate company signing keys.
+- Store private signing keys in a protected server-side key-management service.
+- Maintain public verification keys.
+- Support key rotation.
+- Maintain key history.
+- Suspend compromised keys.
+- Associate each credential with the relevant key identifier.
+
+Company administrators must not be able to export production private signing keys.
+
+## 5.5 Company Offer Registry
+
+- All issued offers.
+- Candidate references.
+- Offer identifiers.
+- Credential identifiers.
+- Original document references.
+- Amendments.
+- Revocations.
+- Acceptance and joining status.
+- Verification history.
+
+Original versions must never be overwritten silently.
+
+## 5.6 Company Analytics
+
+- Offers issued.
+- Offers accepted.
+- Offers declined.
+- Offer verification requests.
+- Pending issuer confirmations.
+- Document amendment statistics.
+- Credential verification events.
+- HR activity.
+
+## 5.7 Integration Readiness
+
+Design APIs and webhooks for future integrations with:
+
+- Applicant tracking systems.
+- HR management systems.
+- Payroll platforms.
+- Identity verification services.
+
+External integrations must be authorized, documented and independently tested.
+
+---
+
+# 6. PLATFORM ADMINISTRATION
+
+## 6.1 Organization Verification
+
+- Organization applications.
+- Evidence review.
+- Approval or rejection.
+- Reason logging.
+- Re-verification.
+- Suspension.
+
+## 6.2 Issuer Governance
+
+- Issuer authorization review.
+- Public key registry.
+- Key revocation.
+- Suspicious signing activity.
+
+## 6.3 Fraud Investigation
+
+- Fraud reports.
+- Supporting evidence.
+- Related offer records.
+- Investigation notes.
+- Reviewer assignment.
+- Decision history.
+- Appeal handling.
+
+## 6.4 Restricted Blacklist Mechanism
+
+Maintain restricted records for parties involved in fraud confirmed through a documented investigation.
+
+Requirements:
+
+- Evidence-backed classification.
+- Human authorization.
+- Decision explanation.
+- Appeal mechanism.
+- Correction mechanism.
+- Access restrictions.
+- Periodic review.
+
+No public blacklist or automatic AI-generated accusation.
+
+## 6.5 Platform Monitoring
+
+- User activity.
+- Organization activity.
+- AI processing jobs.
+- Verification performance.
+- Error reports.
+- Security events.
+- Administrative audit records.
+
+---
+
+# 7. FLAGSHIP ENGINE 1 — OFFERINTEGRITY
+
+## 7.1 Objective
+
+Detect suspicious offer-letter modifications and compare uploaded documents against authoritative issuer records.
+
+## 7.2 Document Intake
+
+Supported formats:
+
+- PDF.
+- Scanned PDF.
+- Image-based documents where required.
+
+Validation:
+
+- MIME type.
+- File signature.
+- File size.
+- Page count.
+- Malware scanning.
+- Storage restrictions.
+
+Original documents must be stored privately.
+
+## 7.3 AI Extraction
+
+Gemini extracts:
+
+- Company name.
+- Candidate name.
+- Job title.
+- Department.
+- Offer date.
+- Joining date.
+- Compensation.
+- Fixed salary.
+- Variable salary.
+- Bonus.
+- Benefits.
+- Document references.
+
+Return structured data using a validated schema.
+
+Store field-level extraction confidence and source page references where possible.
+
+## 7.4 Integrity Analysis
+
+Perform:
+
+1. SHA-256 exact file fingerprint.
+2. Canonicalized extracted-field comparison.
+3. Text extraction consistency checks.
+4. PDF metadata inspection.
+5. Visual rendering comparison.
+6. Font and positioning anomaly analysis.
+7. Duplicate and near-duplicate matching.
+8. Issuer record comparison.
+
+A byte-level fingerprint mismatch means the file differs; it does not automatically mean the contents were fraudulently changed.
+
+## 7.5 OfferChange Radar
+
+Maintain an immutable version history.
+
+For each amendment:
+
+- Previous version reference.
+- New version reference.
+- Changed fields.
+- Before and after values.
+- Issuer identity.
+- Reason.
+- Timestamp.
+- Digital signature.
+- Current version status.
+
+## 7.6 Verification Outputs
+
+Possible outcomes:
+
+- Pending verification.
+- AI-screened.
+- Awaiting issuer.
+- Issuer-confirmed.
+- Record-matched.
+- Manual review.
+- Rejected after authorized investigation.
+- Superseded.
+- Expired.
+
+A visual or AI anomaly alone must never establish fraud.
+
+---
+
+# 8. FLAGSHIP ENGINE 2 — OFFERPROOF
+
+## 8.1 Objective
+
+Allow candidates to prove selected claims from an issuer-confirmed offer without sending the original offer PDF or all its confidential contents.
+
+## 8.2 Credential Lifecycle
+
+1. Authorized company issues an offer.
+2. Company creates an authoritative offer record.
+3. Issuer signs the credential.
+4. Credential is delivered to the candidate.
+5. Candidate stores the credential in Offer Passport.
+6. Candidate receives a verification request.
+7. Candidate selects disclosure claims.
+8. Candidate creates a holder-bound presentation.
+9. HR verifies the signature, issuer, holder and credential status.
+10. Verification event is recorded.
+
+## 8.3 Credential Claims
+
+Example claims:
+
+- Credential ID.
+- Issuer identity.
+- Subject/holder reference.
+- Offer identifier.
+- Job title.
+- Issue date.
+- Offer validity.
+- Compensation.
+- Compensation band.
+- Employment type.
+- Version.
+- Status reference.
+
+Exact compensation and compensation band must be issuer-authenticated claims. A candidate must not generate their own unsigned salary range and present it as verified.
+
+## 8.4 Selective Disclosure
+
+Candidate can select:
+
+- Offer exists.
+- Offer status.
+- Job title.
+- Salary band.
+- Exact compensation, when necessary.
+- Issuer identity.
+- Offer date.
+
+Only supported claims are included in the presentation.
+
+Disclosure must be verifiable against the issuer's digital signature.
+
+## 8.5 Holder Binding
+
+Use a candidate-controlled key.
+
+The presentation should be bound to:
+
+- Candidate-held private key.
+- Verifier challenge.
+- Intended verifier/audience.
+- Presentation creation time.
+- Presentation expiry.
+
+This reduces the possibility of stolen credentials being reused without the holder's private key.
+
+## 8.6 Credential Status
+
+Support:
+
+- Active.
+- Expired.
+- Revoked.
+- Suspended.
+- Superseded.
+
+Revocation or amendment must be reflected in future verification results.
+
+## 8.7 Privacy Rule
+
+Public verification pages expose minimal information.
+
+Original PDFs, exact salary, personal identifiers and private compensation information must remain protected unless specifically authorized.
+
+For the initial prototype, exact issuer anonymity should not be promised. The verifier needs a trustworthy way to validate the issuer. Anonymous or group-based issuer proofs are a future research feature.
+
+---
+
+# 9. TECHNICAL ARCHITECTURE
+
+## 9.1 Application Architecture
+
+Use a modular monolith for the initial product, not microservices.
+
+Client:
+
+- React.
+- TypeScript.
+- Responsive design.
+- Role-aware navigation.
+- Shared design system.
+
+Server:
+
+- Node.js.
+- REST or structured API endpoints.
+- Input validation.
+- Authorization middleware.
+- Domain services.
+- Background processing for document analysis.
+
+Firebase:
+
+- Authentication.
+- Firestore.
+- Private object storage.
+- Emulator-based rule testing.
+
+AI:
+
+- Gemini API.
+- Structured document extraction.
+- Resume analysis.
+- Interview question generation.
+- Interview feedback.
+
+Cryptography:
+
+- SHA-256 file fingerprints.
+- Issuer digital signatures.
+- Candidate holder keys.
+- Selective-disclosure credentials.
+- Credential status and revocation.
+
+Key security:
+
+- Google Cloud KMS or an equivalent protected signing service for organization keys.
+- Web Crypto for candidate-side key generation where supported.
+- Encrypted recovery strategy.
+- Key rotation and revocation.
+
+## 9.2 Logical Architecture
+
+Frontend:\
+Candidate Portal | HR Portal | Company Portal | Admin Portal
+
+Shared backend:\
+Authentication | Authorization | Organization Service | Recruitment Service | Offer Service
+
+Intelligence:\
+Gemini Extraction | ATS Analysis | Interview AI | OfferIntegrity
+
+Trust:\
+Issuer Registry | Signing Service | Credential Wallet | OfferProof Verifier
+
+Storage:\
+Firestore | Private Cloud Storage | Audit Events
+
+## 9.3 Database Collections
+
+### Identity and access
+
+- users
+- organizations
+- memberships
+- organization_verification_cases
+- issuer_authorizations
+- issuer_keys_public
+
+### Career
+
+- candidate_profiles
+- resumes
+- resume_versions
+- resume_analysis
+- interview_sessions
+- interview_questions
+- interview_responses
+- interview_evaluations
+
+### Recruitment
+
+- jobs
+- job_requirements
+- applications
+- application_events
+- assessments
+- recruiter_notes
+
+### Offers
+
+- offers
+- offer_private
+- offer_versions
+- offer_documents
+- verification_cases
+- verification_evidence
+- issuer_assertions
+
+### Credentials
+
+- credentials
+- credential_status
+- consent_requests
+- consent_grants
+- proof_presentations
+- verification_events
+
+### Governance
+
+- fraud_reports
+- investigations
+- appeals
+- audit_events
+- institutions
+- platform_settings
+
+## 9.4 Sensitive Data Separation
+
+Keep these categories logically and permission-wise separate:
+
+1. Public company information.
+2. Private company records.
+3. Candidate personal information.
+4. Resume and interview material.
+5. Offer metadata.
+6. Exact compensation information.
+7. Original offer documents.
+8. Cryptographic signing references.
+9. Consent and verification history.
+
+Do not place complete offer PDFs or private compensation data in public-facing collections.
+
+Do not place secrets or private signing keys in Firestore.
+
+---
+
+# 10. CORE DATA RELATIONSHIPS
+
+- One user may have multiple organization memberships.
+- One organization may have multiple authorized HR members.
+- One candidate may maintain multiple resume versions.
+- One job may receive multiple applications.
+- One candidate may have applications across multiple organizations.
+- One candidate may receive multiple offers.
+- One offer may have multiple immutable versions.
+- One offer may produce one or more credential versions.
+- One credential may generate multiple verifier-specific presentations.
+- One consent grant may control multiple approved claims.
+- One verification case may contain multiple pieces of evidence.
+- One investigation may have multiple reviewers and appeals.
+
+All organization-owned records must have an organization identifier and appropriate authorization checks.
+
+---
+
+# 11. ROLE-BASED ACCESS CONTROL
+
+Candidate:
+
+- Own profile.
+- Own resumes.
+- Own interview history.
+- Own offer records.
+- Own credentials.
+- Own permissions.
+
+HR:
+
+- Authorized organization jobs.
+- Assigned candidate applications.
+- Interview records permitted for the hiring team.
+- Company offers within granted permissions.
+- Candidate claims explicitly shared through OfferProof.
+
+Company Administrator:
+
+- Organization settings.
+- Authorized members.
+- Issuer authorization.
+- Company offer registry.
+- Organization signing configuration.
+
+Platform Administrator:
+
+- Organization approval.
+- Issuer trust registry.
+- Authorized investigations.
+- Platform policy and audit.
+
+Every privileged action must be checked server-side.
+
+A frontend role check alone is not authorization.
+
+---
+
+# 12. SECURITY, PRIVACY AND AI GOVERNANCE
+
+## 12.1 Security
+
+- Secure authentication.
+- Organization-level authorization.
+- Least-privilege access.
+- Private file storage.
+- Signed URLs with short expiry.
+- File scanning.
+- API rate limiting.
+- Server-side secret management.
+- Signing-key protection.
+- Credential replay protection.
+- Input validation.
+- Audit trails.
+
+## 12.2 Privacy
+
+- Clear privacy notices.
+- Purpose-specific consent.
+- Minimum necessary data collection.
+- Candidate data access.
+- Consent management.
+- Revocation.
+- Retention policies.
+- Deletion workflows where applicable.
+- Access history.
+- Explicit sharing permissions.
+
+Align product design with India's Digital Personal Data Protection framework and obtain legal review before production deployment. The Act and Rules have phased commencement; do not make unsupported blanket compliance claims.
+
+## 12.3 AI Safety
+
+- Treat uploaded PDF contents as untrusted data, not system instructions.
+- Validate AI output schemas.
+- Store extraction confidence.
+- Preserve source evidence.
+- Never automatically blacklist a person.
+- Never automatically reject an applicant using AI alone.
+- Never declare fraud from an anomaly score alone.
+- Never invent resume achievements.
+- Provide human review of important decisions.
+- Avoid biometric or emotion-based employment scoring.
+
+## 12.4 Interview Governance
+
+- Notify candidates about AI use.
+- Request recording consent where applicable.
+- Provide accessibility alternatives.
+- Use job-related evaluation criteria.
+- Provide feedback and correction mechanisms.
+- Keep a human decision-maker responsible for hiring.
+
+---
+
+# 13. NON-FUNCTIONAL REQUIREMENTS
+
+Performance:
+
+- Responsive dashboards.
+- Pagination for large datasets.
+- Background processing for document analysis.
+- Asynchronous AI tasks.
+- Clear loading and progress states.
+
+Reliability:
+
+- Retry-safe operations.
+- Idempotent offer issuance.
+- Idempotent verification workflows.
+- Error logging.
+- Backup and recovery procedures.
+
+Scalability:
+
+- Multi-tenant organization model.
+- Modular domain services.
+- Background job architecture.
+- Configurable AI usage limits.
+
+Maintainability:
+
+- Shared TypeScript types.
+- Reusable components.
+- Modular backend services.
+- Centralized validation.
+- Automated testing.
+
+Accessibility:
+
+- Keyboard navigation.
+- Readable contrast.
+- Responsive layouts.
+- Accessible form errors.
+- Captions/transcripts for audio and video features.
+
+---
+
+# 14. PRIMARY USER FLOWS
+
+## Flow A — Candidate preparation
+
+Register → Complete profile → Build resume → Analyze resume → Practice interview → Browse jobs → Apply.
+
+## Flow B — HR recruitment
+
+Register organization → Create job → Review applicants → Analyze resumes → Conduct interviews → Select candidate → Issue offer.
+
+## Flow C — Company issuer authorization
+
+Register organization → Submit evidence → Platform review → Approve company → Add HR representatives → Authorize issuers → Configure signing credentials.
+
+## Flow D — Offer integrity
+
+Upload PDF → Parse document → Generate SHA-256 → Compare with issuer records → Analyze anomalies → Request confirmation → Human/issuer decision → Update version history.
+
+## Flow E — OfferProof
+
+Company signs offer → Candidate receives credential → Candidate stores it → HR requests claims → Candidate selects claims → Generate bound presentation → HR verifies → Record event.
+
+## Flow F — Fraud reporting
+
+Report submitted → Evidence stored → Investigation assigned → Review conducted → Decision recorded → Appeal enabled → Final disposition recorded.
+
+---
+
+# 15. IMPLEMENTATION ROADMAP
+
+Development should proceed through independently testable milestones.
+
+## M0 — Product Foundation and Design System
+
+Deliverables:
+
+- Final visual identity.
+- Landing page.
+- Shared component system.
+- Application routing.
+- Loading and error states.
+- Navigation framework.
+
+Exit criteria:
+
+- Consistent UI across responsive layouts.
+- Clean project structure.
+- No critical build errors.
+
+## M1 — Authentication and Multi-Portal Foundation
+
+Deliverables:
+
+- Firebase Authentication.
+- Candidate registration.
+- HR membership.
+- Company registration.
+- Platform admin role.
+- Organization verification requests.
+- Role-aware dashboards.
+- Server-side authorization.
+- Firestore access rules.
+
+Exit criteria:
+
+- User cannot access unauthorized portal data.
+- Organization data is isolated.
+- Roles cannot be escalated through browser input.
+
+## M2 — Candidate Career Studio
+
+Deliverables:
+
+- Integrated resume builder.
+- Resume templates.
+- Resume versions.
+- PDF export.
+- Resume import.
+- Gemini-powered editing assistance.
+- ATS analyzer.
+- Job-description matching.
+
+Exit criteria:
+
+- Create, edit, save and export a resume.
+- Resume data remains intact after refresh.
+- ATS results explain their methodology and suggestions.
+
+## M3 — Recruitment and HR Intelligence
+
+Deliverables:
+
+- Job management.
+- Application pipeline.
+- AI resume screening.
+- Candidate comparisons.
+- Candidate interview practice.
+- HR interview workspace.
+- Interview transcripts and scorecards.
+
+Exit criteria:
+
+- Complete candidate application and interview lifecycle.
+- Human review required for recruitment decisions.
+
+## M4 — Offer Management and Company Issuer Registry
+
+Deliverables:
+
+- Company verification.
+- HR member authorization.
+- Offer templates.
+- Offer creation.
+- Offer identifiers.
+- Offer versioning.
+- Company signing-key management.
+- Signed issuer assertions.
+
+Exit criteria:
+
+- Authorized HR can issue an offer.
+- Unauthorized HR cannot sign.
+- Original versions remain traceable.
+
+## M5 — OfferIntegrity
+
+Deliverables:
+
+- Secure PDF upload.
+- Gemini extraction.
+- SHA-256 fingerprint.
+- Exact duplicate detection.
+- Field comparison.
+- Visual anomaly indicators.
+- Issuer record matching.
+- OfferChange Radar.
+- Human review workflow.
+
+Exit criteria:
+
+- A changed salary field is identified against a trusted issuer record.
+- Evidence and comparison results can be inspected.
+- AI findings cannot directly declare fraud.
+
+## M6 — Offer Passport and OfferProof
+
+Deliverables:
+
+- Candidate credential wallet.
+- Issuer-signed offer credentials.
+- Holder key binding.
+- Selective-disclosure implementation.
+- Verifier challenge.
+- Signature validation.
+- Credential status.
+- Revocation and supersession.
+- Verification history.
+
+Exit criteria:
+
+- A candidate can present an issuer-confirmed credential.
+- A verifier can check its signature and disclosed claims.
+- Original PDF and undisclosed compensation are not transferred.
+- An expired, superseded or revoked credential is not accepted as current.
+
+## M7 — Trust Network and Institutional Expansion
+
+Deliverables:
+
+- Participating employer directory.
+- Cross-company issuer verification.
+- OfferProof API.
+- Placement partner onboarding.
+- Aggregate analytics.
+- Fraud reporting and appeals.
+
+Exit criteria:
+
+- Two independent participating organizations can complete a verification workflow.
+- Placement data is visible only to authorized users.
+- Fraud records have evidence and appeal history.
+
+## M8 — Production Readiness
+
+Deliverables:
+
+- Security audit.
+- Credential interoperability testing.
+- Performance testing.
+- Backup and recovery.
+- Privacy review.
+- Deployment monitoring.
+- Documentation.
+- Pilot feedback.
+
+Exit criteria:
+
+- Security and privacy risks assessed.
+- No unresolved critical access-control issues.
+- Demonstrable end-to-end production-like workflow.
+
+---
+
+# 16. SUCCESS METRICS
+
+## Candidate metrics
+
+- Resume creation completion.
+- Resume export completion.
+- ATS analysis engagement.
+- Interview practice completion.
+- Offer Passport activation.
+- OfferProof presentation success.
+
+## HR metrics
+
+- Time to review an application.
+- Interview completion.
+- Time to issue offers.
+- Verification request turnaround.
+- Offer acceptance.
+
+## Company metrics
+
+- Organization verification completion.
+- Authorized issuer adoption.
+- Offer issuance volume.
+- Offer amendment tracking.
+- Successful verification rate.
+
+## Trust metrics
+
+- Issuer signature validation success.
+- Credential verification success.
+- Document mismatch detection performance.
+- False-positive investigation rate.
+- Credential revocation propagation.
+- Unauthorized access attempts blocked.
+
+Do not optimize AI fraud detection solely for high accuracy percentages. Measure precision and recall against a properly labelled evaluation dataset, including false positives and false negatives.
+
+---
+
+# 17. MVP ACCEPTANCE CRITERIA
+
+The first convincing end-to-end demonstration must include:
+
+1. A candidate creates a resume.
+2. Candidate runs a job-specific ATS analysis.
+3. Candidate completes an AI practice interview.
+4. A company registers and receives authorization.
+5. HR publishes a job.
+6. Candidate applies.
+7. HR reviews the candidate and issues an offer.
+8. The company signs an offer credential.
+9. Candidate receives the Offer Passport.
+10. A modified copy of the offer is uploaded.
+11. OfferIntegrity detects the mismatch against the issuer record.
+12. Candidate receives a request from another HR team.
+13. Candidate generates a selective-disclosure proof.
+14. HR verifies the proof without receiving the original PDF.
+15. The system records a verification event.
+
+The demonstration must use test organizations and clearly labelled sample records.
+
+A complete demo is not the same as production readiness. All verification results must be backed by actual implemented checks.
+
+---
+
+# 18. RISKS AND MITIGATIONS
+
+| Risk                                               | Mitigation                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| AI falsely flags genuine offers                    | Human review and issuer confirmation                           |
+| Modified PDF cannot be matched to external records | Clearly show unverified status and request issuer confirmation |
+| Candidate loses private key                        | Encrypted backup and recovery workflow                         |
+| Stolen credential is reused                        | Holder binding, challenge and audience verification            |
+| Company signing key is compromised                 | Key rotation, suspension and credential status updates         |
+| Sensitive salary exposed                           | Separate storage and selective disclosure                      |
+| Biased candidate scoring                           | Job-related rubrics, explainability and human oversight        |
+| Cross-tenant data exposure                         | Strict organization-scoped server authorization                |
+| Excessive feature complexity                       | Incremental milestones and measurable exit criteria            |
+
+---
+
+# 19. PRODUCT NON-GOALS FOR INITIAL RELEASE
+
+Do not initially build:
+
+- A universal job marketplace.
+- A public blacklist of candidates or companies.
+- Blockchain-based storage.
+- Fully automated hiring decisions.
+- Facial-emotion or personality detection.
+- Production-grade zero-knowledge range proofs.
+- Automated integrations with every HRMS.
+- Unauthenticated public access to candidate salary records.
+- Unverified government API claims.
+
+These may be reconsidered after the core workflows are validated.
+
+---
+
+# 20. FINAL PRODUCT DEFINITION
+
+OfferTrust is not simply a resume builder, ATS, video interview application or QR document verifier.
+
+It is an integrated career and recruitment ecosystem whose central trust layer connects professional evidence, recruitment decisions and authentic employment offers.
+
+Its flagship promise:
+
+**OfferIntegrity:** Detect suspicious changes and verify the authoritative offer.
+
+**OfferProof:** Prove selected offer claims without exposing the complete confidential document.
+
+**Offer Passport:** Maintain a candidate-controlled collection of issuer-confirmed recruitment credentials.
+
+Supporting infrastructure:
+
+- Career Studio.
+- ATS Analyzer.
+- AI Interview Coach.
+- HR Recruitment Management.
+- Company Issuer Registry.
+- Trust Network.
+- Placement Intelligence.
+
+**Final product tagline:**
+
+"Prepare Smarter. Hire Better. Trust Every Offer."
+
+**Development principle:** Build one connected, testable system, milestone by milestone. Do not sacrifice security and verification correctness for a visually impressive prototype.
+
+## **3.2 Important technology and standards decisions**
+
+The following are the technical foundations I recommend for implementing the PRD. These are based on current documentation, not assumptions about what Google AI Studio automatically configures.
+
+| Area                    | Selected direction                           |
+| ----------------------- | -------------------------------------------- |
+| Application development | Google AI Studio Build Mode                  |
+| Frontend/backend        | React + TypeScript / Node.js                 |
+| Authentication          | Firebase Authentication                      |
+| Database                | Firestore                                    |
+| Document storage        | Private Cloud Storage                        |
+| AI                      | Gemini API                                   |
+| Company signatures      | Google Cloud KMS asymmetric signing          |
+| Candidate key           | Web Crypto-based device key                  |
+| Credential model        | W3C Verifiable Credentials Data Model 2.0    |
+| Credential integrity    | W3C Verifiable Credential Data Integrity 1.0 |
+| Selective disclosure    | SD-JWT-based prototype                       |
+| Document fingerprint    | SHA-256                                      |
+
+Google AI Studio Build Mode supports full-stack web applications with React on the client and Node.js on the server, making it a suitable development environment for our initial architecture.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://ai.google.dev\&sz=32)
+
+Google AI
+
+
+
+W3C VC Data Model 2.0 and Verifiable Credential Data Integrity 1.0 are published Recommendations. RFC 9901 defines SD-JWT selective disclosure and key binding.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.w3.org\&sz=32)
+
+W3C+2
+
+
+
+One important standards detail: the SD-JWT VC profile is still an active IETF Internet-Draft dated November 16, 2026, not a final RFC. We should build with a standards-aware abstraction and avoid claiming complete conformance to a draft specification.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://datatracker.ietf.org\&sz=32)
+
+IETF Datatracker+1
+
+
+
+Google Cloud KMS supports asymmetric signing keys and retrieval of public keys for verification. Firebase server libraries bypass Firestore Security Rules, so our backend must explicitly enforce authorization and use appropriate IAM permissions.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.cloud.google.com\&sz=32)
+
+Google Cloud Documentation+2
+
+
+
+**India privacy consideration:** The DPDP Rules, 2025 were notified with phased commencement. OfferTrust should implement privacy-by-design now, but a legal review must validate the applicable provisions and commencement dates before a production compliance claim.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://egazette.gov.in\&sz=32)
+
+eGazette+1
+
+
+
+## **3.3 Recommended implementation order**
+
+Although the PRD has eight milestones, I would prioritize the work like this:
+
+## **Development priority**
+
+1. **M0–M1: Foundation**
+
+   Build the design system, all four workspace routes, authentication, membership and permissions.
+
+   First development target
+2. **M2–M3: Career and recruitment**
+
+   Build the native Resume Builder, ATS analyzer, job pipeline and both AI interview experiences.
+3. **M4–M5: Offer trust foundation**
+
+   Build company onboarding, authorized issuers, signed offers, OfferIntegrity and version tracking.
+4. **M6: Flagship innovation**
+
+   Build Offer Passport, selective disclosure, holder binding and independent OfferProof verification.
+5. **M7–M8: Network and production**
+
+   Connect employers, placement partners, appeals, analytics and production security.
+
+## **3.4 Three product decisions that are now fixed**
+
+**Resume Builder**
+
+Rebuild natively inside OfferTrust. Do not depend on the old external website for the final experience.
+
+**AI Interviews**
+
+Both candidate practice and HR-led AI-assisted evaluation.
+
+**Product differentiation**
+
+Complete recruitment ecosystem, with OfferIntegrity and OfferProof as the defining innovations.
+
+**My architectural recommendation:** Keep OfferIntegrity and OfferProof as independent backend domains, but connect them through a shared offer record and credential lifecycle. That way, our resume, ATS and interview products can grow independently without compromising the security of the trust infrastructure.
+
+Next step: translate M0 and M1 into an exact Google AI Studio implementation sequence, with acceptance tests before we proceed to the career and recruitment modules.
