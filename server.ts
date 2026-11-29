@@ -16,6 +16,21 @@ import {
   verifyOfferPresentation,
 } from './src/lib/cryptoTrust';
 import {
+  APPLICATION_STATUS_LABELS,
+  buildCanonicalResumeText,
+  buildPublicJobProjection,
+  canTransitionApplicationStatus,
+  canTransitionInterviewStatus,
+  filterAndSortJobs,
+  getNormalizedStatus,
+  sanitizeApplicationForCandidate,
+  toApplicationStage,
+  toApplicationStatus,
+  validateApplicationSubmission,
+  type JobDiscoveryFilters,
+  type JobSortMode,
+} from './src/lib/jobManager';
+import {
   parseStructuredOfferText,
   runOfferIntegrityComparison,
 } from './src/lib/offerIntegrity';
@@ -24,23 +39,37 @@ import {
   evaluateInterviewAnswerWithGemini,
   extractOfferFieldsWithGemini,
   generateInterviewQuestionWithGemini,
+  generateJobFitExplanationWithGemini,
   generateResumeAtsNarrativeWithGemini,
 } from './src/server/geminiService';
 import { buildCanonicalOfferText } from './src/server/seedData';
 import { getDb, getVault, persistAll } from './src/server/store';
 import type {
+  ApplicationEvent,
+  ApplicationMessage,
   ApplicationStage,
+  ApplicationStatus,
+  AppNotification,
   ClaimKey,
   EmploymentOffer,
   InterviewEvaluationTurn,
+  InterviewFormat,
+  InterviewInvite,
+  JobApplication,
+  JobStatus,
   LedgerBlock,
+  NotificationCategory,
   OfferIntegrityStatus,
   OfferLifecycleStatus,
   PortalRole,
   RecruitmentTrendMetrics,
   ResumeData,
+  ResumeSnapshotRecord,
   ResumeTemplateId,
+  ScreeningAnswer,
+  ScreeningQuestion,
   UserAccount,
+  WorkplaceType,
 } from './src/types/offertrust';
 
 const PORT = 3000;
@@ -273,7 +302,126 @@ function computeCompensationBand(totalCtcInr: number): string {
   return `₹${lower}L – ₹${upper}L CTC Band`;
 }
 
-async function startServer() {
+function buildAllPublicJobs(db: ReturnType<typeof getDb>) {
+  return (db.jobs || []).map((job) => {
+    const org = db.organizations.find((o) => o.id === job.organizationId);
+    return buildPublicJobProjection(job, org);
+  });
+}
+
+function summarizeSnapshot(snap: ResumeSnapshotRecord) {
+  return {
+    snapshotId: snap.snapshotId,
+    applicationId: snap.applicationId,
+    resumeVersionId: snap.resumeVersionId,
+    resumeLabel: snap.resumeLabel,
+    fileName: snap.fileName,
+    mimeType: snap.mimeType,
+    sourceType: snap.sourceType,
+    sha256Hash: snap.sha256Hash,
+    originalMetadata: snap.originalMetadata,
+    submittedAt: snap.submittedAt,
+  };
+}
+
+function hydrateHrApplication(db: ReturnType<typeof getDb>, app: JobApplication): JobApplication {
+  const priv = (db.applicationPrivate || []).find((p) => p.applicationId === app.id);
+  return {
+    ...app,
+    applicationStatus: getNormalizedStatus(app),
+    recruiterNotes: priv?.internalNotes ?? app.recruiterNotes ?? '',
+  };
+}
+
+function appendApplicationEvent(
+  db: ReturnType<typeof getDb>,
+  event: Omit<ApplicationEvent, 'eventId' | 'createdAt'> & { createdAt?: string }
+): ApplicationEvent {
+  if (!Array.isArray(db.applicationEvents)) db.applicationEvents = [];
+  const full: ApplicationEvent = {
+    ...event,
+    eventId: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: event.createdAt || new Date().toISOString(),
+  };
+  db.applicationEvents.push(full);
+  return full;
+}
+
+function createNotificationSafe(
+  db: ReturnType<typeof getDb>,
+  params: {
+    recipientId: string;
+    category: NotificationCategory;
+    title: string;
+    description: string;
+    relatedApplicationId?: string;
+    relatedJobId?: string;
+    actionRoute: string;
+  }
+): void {
+  try {
+    if (!Array.isArray(db.notifications)) db.notifications = [];
+    const now = Date.now();
+    const duplicateRecent = db.notifications.find(
+      (n) =>
+        n.recipientId === params.recipientId &&
+        n.category === params.category &&
+        n.relatedApplicationId === params.relatedApplicationId &&
+        n.title === params.title &&
+        now - Date.parse(n.createdAt) < 10_000
+    );
+    if (duplicateRecent) return;
+
+    const notif: AppNotification = {
+      notificationId: `notif-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      recipientId: params.recipientId,
+      category: params.category,
+      title: params.title,
+      description: params.description,
+      relatedApplicationId: params.relatedApplicationId,
+      relatedJobId: params.relatedJobId,
+      actionRoute: params.actionRoute,
+      isRead: false,
+      createdAt: new Date(now).toISOString(),
+    };
+    db.notifications.unshift(notif);
+  } catch (err) {
+    console.warn('Non-fatal notification creation failure:', err);
+  }
+}
+
+function verifyHrOrgAccess(
+  db: ReturnType<typeof getDb>,
+  user: UserAccount
+): { ok: true; org: NonNullable<ReturnType<typeof db.organizations.find>> } | { ok: false; status: number; error: string } {
+  const org = db.organizations.find((o) => o.id === user.organizationId);
+  if (!org) {
+    return { ok: false, status: 403, error: 'No organization membership found for this account.' };
+  }
+  if (org.status !== 'verified') {
+    return {
+      ok: false,
+      status: 403,
+      error: `Organization "${org.name}" is ${org.status} and cannot perform recruitment operations.`,
+    };
+  }
+  const hasActiveAuth = db.issuerAuthorizations.some(
+    (a) => a.userId === user.id && a.organizationId === org.id
+  );
+  const revokedAuth = db.issuerAuthorizations.find(
+    (a) => a.userId === user.id && a.organizationId === org.id && a.status !== 'active'
+  );
+  if (hasActiveAuth && revokedAuth && !db.issuerAuthorizations.some((a) => a.userId === user.id && a.organizationId === org.id && a.status === 'active')) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Your HR authorization for this organization has been suspended or revoked.',
+    };
+  }
+  return { ok: true, org };
+}
+
+export function createApiApp() {
   const app = express();
   app.use(express.json({ limit: '12mb' }));
 
@@ -304,7 +452,7 @@ async function startServer() {
           city: o.city,
           status: o.status,
         })),
-      publishedJobs: db.jobs.filter((j) => j.status === 'published'),
+      publishedJobs: buildAllPublicJobs(db).filter((j) => j.status === 'published'),
       publicKeysCount: db.publicSigningKeys.filter((k) => k.status === 'active').length,
       stats: {
         verifiedOffersCount: db.offers.filter(
@@ -451,7 +599,29 @@ async function startServer() {
       const resumes = db.resumes.filter((r) => r.candidateId === user.id);
       const atsReports = db.atsReports.filter((a) => a.candidateId === user.id);
       const interviewSessions = db.interviewSessions.filter((s) => s.candidateId === user.id);
-      const applications = db.applications.filter((a) => a.candidateId === user.id);
+      const applications = db.applications
+        .filter((a) => a.candidateId === user.id)
+        .map(sanitizeApplicationForCandidate);
+      const savedJobs = (db.savedJobs || []).filter((s) => s.candidateId === user.id);
+      const savedJobIds = new Set(savedJobs.map((s) => s.jobId));
+      const allPublic = buildAllPublicJobs(db);
+      const publicJobs = allPublic.filter(
+        (j) => j.status === 'published' || savedJobIds.has(j.id)
+      );
+      const applicationEvents = (db.applicationEvents || []).filter(
+        (e) => e.candidateId === user.id
+      );
+      const interviewInvites = (db.interviewInvites || []).filter(
+        (i) => i.candidateId === user.id
+      );
+      const candidateAppIds = new Set(applications.map((a) => a.id));
+      const applicationMessages = (db.applicationMessages || []).filter((m) =>
+        candidateAppIds.has(m.applicationId)
+      );
+      const notifications = (db.notifications || []).filter((n) => n.recipientId === user.id);
+      const resumeSnapshots = (db.resumeSnapshots || [])
+        .filter((s) => s.candidateId === user.id)
+        .map(summarizeSnapshot);
       const offers = db.offers.filter((o) => o.candidateId === user.id);
       const credentials = db.credentials.filter((c) => c.holderUserId === user.id);
       const proofRequests = db.proofRequests.filter((p) => p.candidateId === user.id);
@@ -466,10 +636,16 @@ async function startServer() {
         role,
         user,
         resumes,
+        resumeSnapshots,
         atsReports,
         interviewSessions,
-        jobs: db.jobs.filter((j) => j.status === 'published'),
+        jobs: publicJobs,
         applications,
+        applicationEvents,
+        savedJobs,
+        interviewInvites,
+        applicationMessages,
+        notifications,
         offers,
         credentials,
         proofRequests,
@@ -491,7 +667,26 @@ async function startServer() {
       const orgId = user.organizationId;
       const org = db.organizations.find((o) => o.id === orgId);
       const jobs = db.jobs.filter((j) => j.organizationId === orgId);
-      const applications = db.applications.filter((a) => a.organizationId === orgId);
+      const applications = db.applications
+        .filter((a) => a.organizationId === orgId)
+        .map((a) => hydrateHrApplication(db, a));
+      const applicationEvents = (db.applicationEvents || []).filter(
+        (e) => e.organizationId === orgId
+      );
+      const applicationPrivate = (db.applicationPrivate || []).filter(
+        (p) => p.organizationId === orgId
+      );
+      const interviewInvites = (db.interviewInvites || []).filter(
+        (i) => i.organizationId === orgId
+      );
+      const orgAppIds = new Set(applications.map((a) => a.id));
+      const applicationMessages = (db.applicationMessages || []).filter((m) =>
+        orgAppIds.has(m.applicationId)
+      );
+      const notifications = (db.notifications || []).filter((n) => n.recipientId === user.id);
+      const resumeSnapshots = (db.resumeSnapshots || [])
+        .filter((s) => orgAppIds.has(s.applicationId))
+        .map(summarizeSnapshot);
       const offers = db.offers.filter((o) => o.organizationId === orgId);
       const integrityCases = db.integrityCases.filter(
         (c) => c.submittedByUserId === user.id || c.organizationId === orgId
@@ -516,6 +711,12 @@ async function startServer() {
         organization: org,
         jobs,
         applications,
+        applicationEvents,
+        applicationPrivate,
+        interviewInvites,
+        applicationMessages,
+        notifications,
+        resumeSnapshots,
         offers,
         integrityCases,
         proofRequests,
@@ -856,30 +1057,679 @@ async function startServer() {
   });
 
   // ==========================================
-  // JOBS & APPLICATIONS (CANDIDATE + HR)
+  // STAGE 1–6: JOB APPLICATION MANAGER ROUTES
   // ==========================================
 
-  app.post('/api/applications', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
-    const { jobId, resumeVersionId } = req.body as { jobId?: string; resumeVersionId?: string };
+  app.get('/api/jobs', (req, res) => {
+    const db = getDb();
+    const allPublic = buildAllPublicJobs(db);
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const workplaceType =
+      typeof req.query.workplaceType === 'string'
+        ? (req.query.workplaceType as JobDiscoveryFilters['workplaceType'])
+        : undefined;
+    const employmentType =
+      typeof req.query.employmentType === 'string'
+        ? (req.query.employmentType as JobDiscoveryFilters['employmentType'])
+        : undefined;
+    const experienceBand =
+      typeof req.query.experienceBand === 'string'
+        ? (req.query.experienceBand as JobDiscoveryFilters['experienceBand'])
+        : undefined;
+    const skills =
+      typeof req.query.skills === 'string'
+        ? req.query.skills.split(',').map((s) => s.trim()).filter(Boolean)
+        : undefined;
+    const sort = (typeof req.query.sort === 'string' ? req.query.sort : 'relevant') as JobSortMode;
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize || 20)));
+
+    const filtered = filterAndSortJobs(
+      allPublic,
+      {
+        query: q,
+        workplaceType,
+        employmentType,
+        experienceBand,
+        country: typeof req.query.country === 'string' ? req.query.country : undefined,
+        state: typeof req.query.state === 'string' ? req.query.state : undefined,
+        city: typeof req.query.city === 'string' ? req.query.city : undefined,
+        salaryMinLpa: req.query.salaryMinLpa ? Number(req.query.salaryMinLpa) : undefined,
+        salaryMaxLpa: req.query.salaryMaxLpa ? Number(req.query.salaryMaxLpa) : undefined,
+        includeUndisclosedSalary: req.query.includeUndisclosedSalary === 'true',
+        skills,
+        education: typeof req.query.education === 'string' ? req.query.education : undefined,
+        verifiedOnly: req.query.verifiedOnly === 'true',
+        fresherFriendly: req.query.fresherFriendly === 'true',
+        recentlyPostedDays: req.query.recentlyPostedDays
+          ? Number(req.query.recentlyPostedDays)
+          : undefined,
+        includeClosed: req.query.includeClosed === 'true',
+      },
+      sort
+    );
+
+    const start = (page - 1) * pageSize;
+    res.json({
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    });
+  });
+
+  app.get('/api/jobs/:jobId', (req, res) => {
+    const db = getDb();
+    const job = db.jobs.find((j) => j.id === req.params.jobId);
+    if (!job) {
+      res.status(404).json({ error: 'Job opening not found.' });
+      return;
+    }
+    const org = db.organizations.find((o) => o.id === job.organizationId);
+    res.json(buildPublicJobProjection(job, org));
+  });
+
+  // Saved Jobs
+  app.get('/api/me/saved-jobs', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
     const db = getDb();
     const user = req.authUser!;
-    const job = db.jobs.find((j) => j.id === jobId && j.status === 'published');
+    const saved = (db.savedJobs || []).filter((s) => s.candidateId === user.id);
+    const items = saved
+      .map((record) => {
+        const job = db.jobs.find((j) => j.id === record.jobId);
+        if (!job) return null;
+        const org = db.organizations.find((o) => o.id === job.organizationId);
+        return {
+          ...record,
+          job: buildPublicJobProjection(job, org),
+        };
+      })
+      .filter(Boolean);
+    res.json({ items });
+  });
+
+  app.post('/api/jobs/:jobId/save', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const job = db.jobs.find((j) => j.id === req.params.jobId);
     if (!job) {
-      res.status(404).json({ error: 'Published job opening not found.' });
+      res.status(404).json({ error: 'Job opening not found.' });
+      return;
+    }
+    if (!Array.isArray(db.savedJobs)) db.savedJobs = [];
+    const existing = db.savedJobs.find(
+      (s) => s.candidateId === user.id && s.jobId === job.id
+    );
+    if (existing) {
+      res.json(existing);
+      return;
+    }
+    const record = {
+      id: `save-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      candidateId: user.id,
+      jobId: job.id,
+      organizationId: job.organizationId,
+      savedAt: new Date().toISOString(),
+    };
+    db.savedJobs.unshift(record);
+    persistAll();
+    res.status(201).json(record);
+  });
+
+  app.delete('/api/jobs/:jobId/save', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    if (!Array.isArray(db.savedJobs)) db.savedJobs = [];
+    const before = db.savedJobs.length;
+    db.savedJobs = db.savedJobs.filter(
+      (s) => !(s.candidateId === user.id && s.jobId === req.params.jobId)
+    );
+    if (db.savedJobs.length !== before) {
+      persistAll();
+    }
+    res.json({ removed: before !== db.savedJobs.length, jobId: req.params.jobId });
+  });
+
+  // Smart Apply (Idempotent + Frozen Snapshot + Consent + Screening + Resilient Notifications)
+  const handleSubmitJobApplication = (req: AuthedRequest, res: Response) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const jobId = req.params.jobId || (req.body as { jobId?: string }).jobId;
+    const {
+      resumeVersionId,
+      uploadedDocument,
+      coverLetter,
+      screeningAnswers,
+      consentApproved,
+      idempotencyReference,
+      candidatePhone,
+      candidateLocation,
+    } = req.body as {
+      resumeVersionId?: string;
+      uploadedDocument?: { fileName: string; mimeType: string; contentBase64: string } | null;
+      coverLetter?: string;
+      screeningAnswers?: ScreeningAnswer[];
+      consentApproved?: boolean;
+      idempotencyReference?: string;
+      candidatePhone?: string;
+      candidateLocation?: string;
+    };
+
+    const job = db.jobs.find((j) => j.id === jobId);
+    const org = job ? db.organizations.find((o) => o.id === job.organizationId) : undefined;
+    const resume = resumeVersionId
+      ? db.resumes.find((r) => r.id === resumeVersionId)
+      : uploadedDocument
+      ? undefined
+      : db.resumes.find((r) => r.candidateId === user.id);
+
+    const validation = validateApplicationSubmission({
+      candidateId: user.id,
+      job,
+      org,
+      resume: resume || null,
+      uploadedDocument: uploadedDocument || null,
+      existingApplications: db.applications,
+      idempotencyReference,
+      screeningAnswers: screeningAnswers || [],
+      consentApproved: consentApproved ?? true,
+      candidateName: user.name,
+      candidateEmail: user.email,
+    });
+
+    if (validation.idempotentReplay) {
+      res.status(200).json(sanitizeApplicationForCandidate(validation.idempotentReplay));
+      return;
+    }
+    if (!validation.ok) {
+      res.status(validation.statusCode || 400).json({ error: validation.error });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const applicationId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const snapshotId = `snap-${applicationId}`;
+
+    let canonicalText = '';
+    let snapshotHash = '';
+    let resumeLabel = '';
+    let snapshotRecord: ResumeSnapshotRecord;
+
+    if (uploadedDocument) {
+      const buf = Buffer.from(uploadedDocument.contentBase64, 'base64');
+      snapshotHash = sha256Hex(buf.toString('base64'));
+      const textPreview =
+        uploadedDocument.mimeType === 'text/plain'
+          ? buf.toString('utf8').slice(0, 4000)
+          : `PDF Attachment: ${uploadedDocument.fileName} (${buf.byteLength} bytes) · SHA-256 ${snapshotHash}`;
+      resumeLabel = uploadedDocument.fileName;
+      snapshotRecord = {
+        snapshotId,
+        applicationId,
+        candidateId: user.id,
+        resumeVersionId: `upload-${Date.now()}`,
+        resumeLabel,
+        fileName: uploadedDocument.fileName,
+        mimeType: uploadedDocument.mimeType,
+        sourceType: 'uploaded_document',
+        sha256Hash: snapshotHash,
+        uploadedContentBase64: uploadedDocument.contentBase64,
+        textPreview,
+        originalMetadata: {
+          targetRole: job!.title,
+          updatedAt: nowIso,
+        },
+        submittedAt: nowIso,
+      };
+      canonicalText = textPreview;
+    } else {
+      const frozenData = structuredClone(resume!.data);
+      canonicalText = buildCanonicalResumeText(frozenData);
+      snapshotHash = sha256Hex(canonicalText);
+      resumeLabel = resume!.label;
+      snapshotRecord = {
+        snapshotId,
+        applicationId,
+        candidateId: user.id,
+        resumeVersionId: resume!.id,
+        resumeLabel,
+        fileName: `${user.name.replace(/\s+/g, '_')}_${resume!.label.replace(/[^a-z0-9]+/gi, '_')}.json`,
+        mimeType: 'application/json',
+        sourceType: 'career_studio',
+        sha256Hash: snapshotHash,
+        frozenResumeData: frozenData,
+        textPreview: canonicalText,
+        originalMetadata: {
+          targetRole: resume!.targetRole,
+          templateId: resume!.templateId,
+          updatedAt: resume!.updatedAt,
+        },
+        submittedAt: nowIso,
+      };
+    }
+
+    const ats = resume
+      ? runDeterministicAtsAnalysis({
+          resume: resume.data,
+          resumeVersionId: resume.id,
+          resumeLabel: resume.label,
+          candidateId: user.id,
+          targetJobTitle: job!.title,
+          jobDescription: job!.description,
+          requiredSkillsOverride: job!.requiredSkills,
+          preferredSkillsOverride: job!.preferredSkills,
+        })
+      : {
+          compatibilityScore: 70,
+          matchedKeywords: job!.requiredSkills.filter((s) =>
+            canonicalText.toLowerCase().includes(s.toLowerCase())
+          ),
+          missingRequiredSkills: job!.requiredSkills.filter(
+            (s) => !canonicalText.toLowerCase().includes(s.toLowerCase())
+          ),
+        };
+
+    if (!Array.isArray(db.resumeSnapshots)) db.resumeSnapshots = [];
+    db.resumeSnapshots.unshift(snapshotRecord);
+
+    const normalizedAnswers: ScreeningAnswer[] = (job!.screeningQuestions || []).map((q) => {
+      const found = (screeningAnswers || []).find((a) => a.questionId === q.id);
+      return {
+        questionId: q.id,
+        prompt: q.prompt,
+        answer: found?.answer?.trim() || '',
+      };
+    });
+
+    const application: JobApplication = {
+      id: applicationId,
+      jobId: job!.id,
+      jobTitle: job!.title,
+      organizationId: job!.organizationId,
+      organizationName: job!.organizationName,
+      candidateId: user.id,
+      candidateName: user.name,
+      candidateEmail: user.email,
+      candidatePhone: candidatePhone?.trim() || resume?.data.phone || '',
+      candidateLocation: candidateLocation?.trim() || resume?.data.location || '',
+      resumeVersionId: snapshotRecord.resumeVersionId,
+      resumeLabel,
+      submittedResumeSnapshotId: snapshotId,
+      submittedResumeHash: snapshotHash,
+      coverLetterSnapshot: coverLetter?.trim() || '',
+      screeningAnswers: normalizedAnswers,
+      consentSnapshot: {
+        approved: true,
+        policyVersion: 'OFRION-CANDIDATE-PRIVACY-2026-v1',
+        consentedAt: nowIso,
+        disclosedFields: [
+          'Candidate name, email, phone & location',
+          `Frozen Resume Snapshot (${resumeLabel})`,
+          ...(coverLetter?.trim() ? ['Cover letter'] : []),
+          ...(normalizedAnswers.length > 0 ? ['Screening question answers'] : []),
+        ],
+      },
+      idempotencyReference: idempotencyReference?.trim() || `auto-${applicationId}`,
+      stage: 'Applied',
+      applicationStatus: 'applied',
+      atsMatchScore: ats.compatibilityScore,
+      matchedSkills: ats.matchedKeywords,
+      missingSkills: ats.missingRequiredSkills,
+      history: [
+        {
+          stage: 'Applied',
+          actorName: user.name,
+          note: `Submitted frozen snapshot "${resumeLabel}" (${snapshotHash.slice(0, 12)}…).`,
+          timestamp: nowIso,
+        },
+      ],
+      submittedAt: nowIso,
+      updatedAt: nowIso,
+      createdAt: nowIso,
+    };
+
+    db.applications.unshift(application);
+
+    if (!Array.isArray(db.applicationPrivate)) db.applicationPrivate = [];
+    db.applicationPrivate.unshift({
+      applicationId,
+      organizationId: job!.organizationId,
+      internalNotes: '',
+      privateAssessmentReferences: [],
+      reviewerReferences: [],
+      internalDecisionMetadata: {},
+      updatedAt: nowIso,
+    });
+
+    const submitEvent = appendApplicationEvent(db, {
+      applicationId,
+      candidateId: user.id,
+      organizationId: job!.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: 'candidate',
+      eventType: 'application_submitted',
+      newStatus: 'applied',
+      candidateVisibleMessage: `Application submitted with frozen snapshot "${resumeLabel}" (SHA-256 ${snapshotHash.slice(0, 12)}…).`,
+      metadata: { snapshotId, sha256Prefix: snapshotHash.slice(0, 16) },
+      createdAt: nowIso,
+    });
+
+    createNotificationSafe(db, {
+      recipientId: user.id,
+      category: 'application_updates',
+      title: `Application submitted · ${job!.title}`,
+      description: `Your application to ${job!.organizationName} is recorded with frozen resume snapshot ${snapshotHash.slice(0, 10)}….`,
+      relatedApplicationId: applicationId,
+      relatedJobId: job!.id,
+      actionRoute: 'applications',
+    });
+
+    const orgHrs = db.users.filter(
+      (u) => u.organizationId === job!.organizationId && u.roles.includes('hr')
+    );
+    for (const hrUser of orgHrs) {
+      createNotificationSafe(db, {
+        recipientId: hrUser.id,
+        category: 'application_updates',
+        title: `New applicant · ${user.name} for ${job!.title}`,
+        description: `Review frozen resume snapshot "${resumeLabel}" in Jobs & Pipeline.`,
+        relatedApplicationId: applicationId,
+        relatedJobId: job!.id,
+        actionRoute: 'pipeline',
+      });
+    }
+
+    recordAudit({
+      actor: user,
+      role: req.activeRole!,
+      action: 'APPLICATION_SUBMITTED',
+      resourceType: 'application',
+      resourceId: applicationId,
+      detail: `Submitted application to ${job!.title} (${job!.organizationName}) with frozen snapshot SHA-256 ${snapshotHash.slice(0, 16)}….`,
+    });
+
+    persistAll();
+    res.status(201).json({
+      application: sanitizeApplicationForCandidate(application),
+      snapshot: summarizeSnapshot(snapshotRecord),
+      event: submitEvent,
+    });
+  };
+
+  app.post('/api/jobs/:jobId/applications', requireAuth, requireRole(['candidate']), handleSubmitJobApplication);
+  app.post('/api/applications', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const { jobId, resumeVersionId } = req.body as { jobId?: string; resumeVersionId?: string };
+    req.params.jobId = jobId || '';
+    req.body = { ...req.body, resumeVersionId, consentApproved: req.body?.consentApproved ?? true };
+    handleSubmitJobApplication(req, res);
+  });
+
+  app.get('/api/me/applications', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const items = db.applications
+      .filter((a) => a.candidateId === user.id)
+      .map(sanitizeApplicationForCandidate);
+    res.json({ items });
+  });
+
+  app.get('/api/applications/:applicationId', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const role = req.activeRole!;
+    const appRecord = db.applications.find((a) => a.id === req.params.applicationId);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+
+    const isCandidateOwner = role === 'candidate' && appRecord.candidateId === user.id;
+    const isAuthorizedOrgHr =
+      (role === 'hr' || role === 'company_admin') &&
+      appRecord.organizationId === user.organizationId;
+
+    if (!isCandidateOwner && !isAuthorizedOrgHr) {
+      res.status(403).json({ error: 'You do not have permission to view this application.' });
+      return;
+    }
+
+    const events = (db.applicationEvents || []).filter(
+      (e) => e.applicationId === appRecord.id
+    );
+    const messages = (db.applicationMessages || []).filter(
+      (m) => m.applicationId === appRecord.id
+    );
+    const interviews = (db.interviewInvites || []).filter(
+      (i) => i.applicationId === appRecord.id
+    );
+    const snapshot = (db.resumeSnapshots || []).find(
+      (s) => s.snapshotId === appRecord.submittedResumeSnapshotId
+    );
+    const privateRecord = isAuthorizedOrgHr
+      ? (db.applicationPrivate || []).find((p) => p.applicationId === appRecord.id)
+      : undefined;
+
+    res.json({
+      application: isAuthorizedOrgHr
+        ? hydrateHrApplication(db, appRecord)
+        : sanitizeApplicationForCandidate(appRecord),
+      events,
+      messages,
+      interviews,
+      snapshot: snapshot ? summarizeSnapshot(snapshot) : null,
+      ...(isAuthorizedOrgHr ? { privateRecord } : {}),
+    });
+  });
+
+  app.get('/api/applications/:applicationId/snapshot', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const role = req.activeRole!;
+    const appRecord = db.applications.find((a) => a.id === req.params.applicationId);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+    const isCandidateOwner = role === 'candidate' && appRecord.candidateId === user.id;
+    const isAuthorizedOrgHr =
+      (role === 'hr' || role === 'company_admin') &&
+      appRecord.organizationId === user.organizationId;
+    if (!isCandidateOwner && !isAuthorizedOrgHr) {
+      res.status(403).json({ error: 'Forbidden: snapshot access restricted to owner or hiring organization.' });
+      return;
+    }
+
+    const snapshot = (db.resumeSnapshots || []).find(
+      (s) => s.snapshotId === appRecord.submittedResumeSnapshotId || s.applicationId === appRecord.id
+    );
+    if (!snapshot) {
+      res.status(404).json({ error: 'Submitted resume snapshot not found.' });
+      return;
+    }
+    res.json(snapshot);
+  });
+
+  app.get('/api/applications/:applicationId/events', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const role = req.activeRole!;
+    const appRecord = db.applications.find((a) => a.id === req.params.applicationId);
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+    const allowed =
+      (role === 'candidate' && appRecord.candidateId === user.id) ||
+      ((role === 'hr' || role === 'company_admin') &&
+        appRecord.organizationId === user.organizationId);
+    if (!allowed) {
+      res.status(403).json({ error: 'Forbidden.' });
+      return;
+    }
+    res.json({
+      events: (db.applicationEvents || []).filter((e) => e.applicationId === appRecord.id),
+    });
+  });
+
+  app.post('/api/applications/:id/withdraw', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const { reason } = (req.body || {}) as { reason?: string };
+    const appRecord = db.applications.find(
+      (a) => a.id === req.params.id && a.candidateId === user.id
+    );
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+    const prevStatus = getNormalizedStatus(appRecord);
+    const check = canTransitionApplicationStatus(prevStatus, 'withdrawn', 'candidate');
+    if (!check.allowed) {
+      res.status(409).json({ error: check.reason });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    appRecord.stage = 'Withdrawn';
+    appRecord.applicationStatus = 'withdrawn';
+    appRecord.withdrawnAt = nowIso;
+    appRecord.updatedAt = nowIso;
+    appRecord.history.push({
+      stage: 'Withdrawn',
+      actorName: user.name,
+      note: reason?.trim() || 'Withdrawn by candidate.',
+      timestamp: nowIso,
+    });
+
+    const withdrawEvent = appendApplicationEvent(db, {
+      applicationId: appRecord.id,
+      candidateId: user.id,
+      organizationId: appRecord.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: 'candidate',
+      eventType: 'application_withdrawn',
+      previousStatus: prevStatus,
+      newStatus: 'withdrawn',
+      candidateVisibleMessage: reason?.trim()
+        ? `Application withdrawn by candidate (${reason.trim()}).`
+        : 'Application withdrawn by candidate.',
+      createdAt: nowIso,
+    });
+
+    // Cancel any open interview invites associated with this withdrawn application
+    for (const inv of db.interviewInvites || []) {
+      if (
+        inv.applicationId === appRecord.id &&
+        ['invited', 'awaiting_response', 'confirmed', 'reschedule_requested'].includes(
+          inv.interviewStatus
+        )
+      ) {
+        inv.interviewStatus = 'cancelled';
+        inv.updatedAt = nowIso;
+        appendApplicationEvent(db, {
+          applicationId: appRecord.id,
+          candidateId: user.id,
+          organizationId: appRecord.organizationId,
+          actorId: user.id,
+          actorName: user.name,
+          actorRole: 'candidate',
+          eventType: 'interview_cancelled',
+          candidateVisibleMessage: `Scheduled ${inv.interviewType} interview cancelled due to application withdrawal.`,
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    const orgHrs = db.users.filter(
+      (u) => u.organizationId === appRecord.organizationId && u.roles.includes('hr')
+    );
+    for (const hrUser of orgHrs) {
+      createNotificationSafe(db, {
+        recipientId: hrUser.id,
+        category: 'application_updates',
+        title: `Application withdrawn · ${user.name}`,
+        description: `${user.name} withdrew their application for ${appRecord.jobTitle}.`,
+        relatedApplicationId: appRecord.id,
+        relatedJobId: appRecord.jobId,
+        actionRoute: 'pipeline',
+      });
+    }
+
+    persistAll();
+    res.json({
+      application: sanitizeApplicationForCandidate(appRecord),
+      event: withdrawEvent,
+    });
+  });
+
+  app.post('/api/applications/:applicationId/messages', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const { messageBody } = req.body as { messageBody?: string };
+    if (!messageBody?.trim()) {
+      res.status(400).json({ error: 'Message body is required.' });
+      return;
+    }
+    const appRecord = db.applications.find(
+      (a) => a.id === req.params.applicationId && a.candidateId === user.id
+    );
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+    const hrRecipient = db.users.find(
+      (u) => u.organizationId === appRecord.organizationId && u.roles.includes('hr')
+    );
+    const nowIso = new Date().toISOString();
+    const msg: ApplicationMessage = {
+      messageId: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      applicationId: appRecord.id,
+      senderId: user.id,
+      senderName: user.name,
+      senderRole: 'candidate',
+      recipientId: hrRecipient?.id || appRecord.organizationId,
+      messageBody: messageBody.trim(),
+      messageType: 'candidate_reply',
+      createdAt: nowIso,
+    };
+    if (!Array.isArray(db.applicationMessages)) db.applicationMessages = [];
+    db.applicationMessages.push(msg);
+
+    if (hrRecipient) {
+      createNotificationSafe(db, {
+        recipientId: hrRecipient.id,
+        category: 'recruiter_messages',
+        title: `Message from ${user.name} · ${appRecord.jobTitle}`,
+        description: messageBody.trim().slice(0, 120),
+        relatedApplicationId: appRecord.id,
+        relatedJobId: appRecord.jobId,
+        actionRoute: 'pipeline',
+      });
+    }
+    persistAll();
+    res.status(201).json(msg);
+  });
+
+  // Stage 6: Candidate-Private Job Fit Intelligence
+  app.post('/api/jobs/:jobId/fit-analysis', requireAuth, requireRole(['candidate']), async (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const { resumeVersionId, includeAiExplanation } = req.body as {
+      resumeVersionId?: string;
+      includeAiExplanation?: boolean;
+    };
+    const job = db.jobs.find((j) => j.id === req.params.jobId);
+    if (!job) {
+      res.status(404).json({ error: 'Job opening not found.' });
       return;
     }
     const resume = db.resumes.find(
       (r) => r.id === resumeVersionId && r.candidateId === user.id
     );
     if (!resume) {
-      res.status(404).json({ error: 'Selected resume version not found.' });
-      return;
-    }
-    const duplicate = db.applications.find(
-      (a) => a.jobId === job.id && a.candidateId === user.id && a.stage !== 'Withdrawn'
-    );
-    if (duplicate) {
-      res.status(409).json({ error: 'You have already applied for this role.' });
+      res.status(404).json({ error: 'Selected resume version not found in your Career Studio.' });
       return;
     }
 
@@ -894,106 +1744,333 @@ async function startServer() {
       preferredSkillsOverride: job.preferredSkills,
     });
 
-    const application = {
-      id: `app-${Date.now()}`,
+    const relevantProjects = resume.data.projects
+      .filter((p) => {
+        const txt = `${p.name} ${p.techStack} ${p.summary}`.toLowerCase();
+        return [...job.requiredSkills, ...job.preferredSkills].some((s) =>
+          txt.includes(s.toLowerCase())
+        );
+      })
+      .map((p) => `${p.name} (${p.techStack}): ${p.summary}`);
+
+    const educationMatch = job.educationRequirements
+      ? resume.data.education.length > 0
+        ? `Listed ${resume.data.education.map((e) => e.degree).join(', ')} compared against "${job.educationRequirements}".`
+        : `No formal education section detected; role notes "${job.educationRequirements}".`
+      : 'No mandatory degree restriction specified.';
+
+    let aiDetails: Awaited<ReturnType<typeof generateJobFitExplanationWithGemini>> | null = null;
+    let aiUnavailableNote: string | null = null;
+
+    if (includeAiExplanation) {
+      try {
+        aiDetails = await generateJobFitExplanationWithGemini({
+          jobTitle: job.title,
+          companyName: job.organizationName,
+          requiredSkills: job.requiredSkills,
+          preferredSkills: job.preferredSkills,
+          jobDescription: job.description,
+          resume: resume.data,
+          matchedSkills: ats.matchedKeywords,
+          missingRequiredSkills: ats.missingRequiredSkills,
+        });
+      } catch (err) {
+        aiUnavailableNote =
+          err instanceof Error ? err.message : 'Gemini explanation unavailable.';
+      }
+    }
+
+    res.json({
+      privateToCandidate: true,
+      disclaimer:
+        'Private diagnostic analysis for your preparation only. Never auto-disclosed to employers and never used for automated rejection.',
       jobId: job.id,
       jobTitle: job.title,
-      organizationId: job.organizationId,
-      organizationName: job.organizationName,
-      candidateId: user.id,
-      candidateName: user.name,
-      candidateEmail: user.email,
       resumeVersionId: resume.id,
       resumeLabel: resume.label,
-      stage: 'Applied' as ApplicationStage,
-      atsMatchScore: ats.compatibilityScore,
-      matchedSkills: ats.matchedKeywords,
-      missingSkills: ats.missingRequiredSkills,
-      recruiterNotes: '',
-      history: [
-        {
-          stage: 'Applied' as ApplicationStage,
-          actorName: user.name,
-          note: `Applied using resume "${resume.label}".`,
-          timestamp: new Date().toISOString(),
-        },
-      ],
-      createdAt: new Date().toISOString(),
-    };
-    db.applications.unshift(application);
-    persistAll();
-    res.status(201).json(application);
+      atsReport: ats,
+      relevantProjects,
+      educationMatch,
+      aiExplanation: aiDetails,
+      aiUnavailableNote,
+    });
   });
 
-  app.post('/api/applications/:id/withdraw', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+  // ==========================================
+  // INTERVIEW MANAGEMENT & NOTIFICATIONS
+  // ==========================================
+
+  app.get('/api/me/interviews', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
     const db = getDb();
     const user = req.authUser!;
-    const appRecord = db.applications.find(
-      (a) => a.id === req.params.id && a.candidateId === user.id
-    );
-    if (!appRecord) {
-      res.status(404).json({ error: 'Application not found.' });
+    const items = (db.interviewInvites || []).filter((i) => i.candidateId === user.id);
+    res.json({ items, preferredTimeZone: user.preferredTimeZone || 'Asia/Kolkata' });
+  });
+
+  app.patch('/api/me/preferences/timezone', requireAuth, (req: AuthedRequest, res) => {
+    const { timeZone } = req.body as { timeZone?: string };
+    if (!timeZone?.trim()) {
+      res.status(400).json({ error: 'Time zone identifier is required.' });
       return;
     }
-    appRecord.stage = 'Withdrawn';
-    appRecord.history.push({
-      stage: 'Withdrawn',
-      actorName: user.name,
-      note: 'Withdrawn by candidate.',
-      timestamp: new Date().toISOString(),
-    });
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() }).format(new Date());
+    } catch {
+      res.status(400).json({ error: 'Invalid IANA time zone identifier.' });
+      return;
+    }
+    req.authUser!.preferredTimeZone = timeZone.trim();
     persistAll();
-    res.json(appRecord);
+    res.json({ preferredTimeZone: req.authUser!.preferredTimeZone });
   });
+
+  app.post('/api/interviews/:interviewId/respond', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const { action, reason, proposedAt } = req.body as {
+      action?: 'accepted' | 'declined' | 'reschedule_requested';
+      reason?: string;
+      proposedAt?: string;
+    };
+    const invite = (db.interviewInvites || []).find(
+      (i) => i.interviewId === req.params.interviewId && i.candidateId === user.id
+    );
+    if (!invite) {
+      res.status(404).json({ error: 'Interview invitation not found.' });
+      return;
+    }
+
+    const targetStatus =
+      action === 'accepted'
+        ? 'confirmed'
+        : action === 'declined'
+        ? 'cancelled'
+        : action === 'reschedule_requested'
+        ? 'reschedule_requested'
+        : null;
+
+    if (!targetStatus) {
+      res.status(400).json({ error: 'Response action must be accepted, declined, or reschedule_requested.' });
+      return;
+    }
+    if ((action === 'declined' || action === 'reschedule_requested') && !reason?.trim()) {
+      res.status(400).json({ error: 'Please provide a brief reason when declining or requesting a reschedule.' });
+      return;
+    }
+
+    const check = canTransitionInterviewStatus(invite.interviewStatus, targetStatus, 'candidate');
+    if (!check.allowed) {
+      res.status(409).json({ error: check.reason });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    invite.interviewStatus = targetStatus;
+    invite.candidateResponse = {
+      action: action!,
+      reason: reason?.trim(),
+      proposedAt: proposedAt?.trim(),
+      respondedAt: nowIso,
+    };
+    invite.updatedAt = nowIso;
+
+    const ev = appendApplicationEvent(db, {
+      applicationId: invite.applicationId,
+      candidateId: user.id,
+      organizationId: invite.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: 'candidate',
+      eventType: 'interview_responded',
+      candidateVisibleMessage:
+        action === 'accepted'
+          ? `Candidate confirmed ${invite.interviewType} interview invitation.`
+          : action === 'declined'
+          ? `Candidate declined ${invite.interviewType} interview (${reason?.trim()}).`
+          : `Candidate requested reschedule for ${invite.interviewType} interview (${reason?.trim()}).`,
+      createdAt: nowIso,
+    });
+
+    const hrRecipient = db.users.find((u) => u.id === invite.createdBy) ||
+      db.users.find((u) => u.organizationId === invite.organizationId && u.roles.includes('hr'));
+    if (hrRecipient) {
+      createNotificationSafe(db, {
+        recipientId: hrRecipient.id,
+        category: 'interview_changes',
+        title: `Interview ${action === 'accepted' ? 'confirmed' : action === 'declined' ? 'declined' : 'reschedule requested'} · ${user.name}`,
+        description: `${invite.jobTitle}${reason?.trim() ? ` — ${reason.trim()}` : ''}`,
+        relatedApplicationId: invite.applicationId,
+        relatedJobId: invite.jobId,
+        actionRoute: 'pipeline',
+      });
+    }
+
+    persistAll();
+    res.json({ interview: invite, event: ev });
+  });
+
+  app.get('/api/me/notifications', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize || 20)));
+
+    let list = (db.notifications || []).filter((n) => n.recipientId === user.id);
+    if (category && category !== 'all') {
+      list = list.filter((n) => n.category === category);
+    }
+    const start = (page - 1) * pageSize;
+    res.json({
+      items: list.slice(start, start + pageSize),
+      total: list.length,
+      unreadCount: (db.notifications || []).filter((n) => n.recipientId === user.id && !n.isRead).length,
+      page,
+      pageSize,
+    });
+  });
+
+  app.patch('/api/me/notifications/:notificationId/read', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const notif = (db.notifications || []).find(
+      (n) => n.notificationId === req.params.notificationId && n.recipientId === user.id
+    );
+    if (!notif) {
+      res.status(404).json({ error: 'Notification not found.' });
+      return;
+    }
+    notif.isRead = true;
+    persistAll();
+    res.json(notif);
+  });
+
+  app.post('/api/me/notifications/read-all', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    let updatedCount = 0;
+    for (const n of db.notifications || []) {
+      if (n.recipientId === user.id && !n.isRead) {
+        n.isRead = true;
+        updatedCount += 1;
+      }
+    }
+    if (updatedCount > 0) persistAll();
+    res.json({ updatedCount });
+  });
+
+  // ==========================================
+  // HR JOBS, PIPELINE, INTERVIEWS & MESSAGES
+  // ==========================================
 
   app.post('/api/jobs', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
-    const org = db.organizations.find((o) => o.id === user.organizationId);
-    if (!org || org.status !== 'verified') {
-      res.status(403).json({ error: 'Only verified organizations can publish job openings.' });
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
       return;
     }
+    const org = access.org;
     const {
       title,
       department,
       location,
+      workplaceType,
+      country,
+      state,
+      city,
       employmentType,
       experienceMinYears,
+      experienceMaxYears,
       compensationRangeLabel,
+      salaryMin,
+      salaryMax,
+      salaryDisclosureStatus,
+      educationRequirements,
       requiredSkills,
       preferredSkills,
+      responsibilities,
+      benefits,
+      recruitmentStages,
+      screeningQuestions,
+      applicationDeadline,
       description,
+      status,
     } = req.body as {
       title?: string;
       department?: string;
       location?: string;
-      employmentType?: 'Full-time' | 'Internship' | 'Contract';
+      workplaceType?: WorkplaceType;
+      country?: string;
+      state?: string;
+      city?: string;
+      employmentType?: 'Full-time' | 'Part-time' | 'Internship' | 'Contract';
       experienceMinYears?: number;
+      experienceMaxYears?: number;
       compensationRangeLabel?: string;
+      salaryMin?: number;
+      salaryMax?: number;
+      salaryDisclosureStatus?: 'disclosed' | 'undisclosed';
+      educationRequirements?: string;
       requiredSkills?: string[];
       preferredSkills?: string[];
+      responsibilities?: string[];
+      benefits?: string[];
+      recruitmentStages?: string[];
+      screeningQuestions?: ScreeningQuestion[];
+      applicationDeadline?: string;
       description?: string;
+      status?: JobStatus;
     };
     if (!title?.trim() || !description?.trim()) {
       res.status(400).json({ error: 'Job title and description are required.' });
       return;
     }
+    const nowIso = new Date().toISOString();
+    const resolvedStatus: JobStatus = status || 'published';
     const created = {
       id: `job-${Date.now()}`,
       organizationId: org.id,
       organizationName: org.name,
+      createdBy: user.id,
+      slug: title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       title: title.trim(),
       department: department?.trim() || 'Engineering',
-      location: location?.trim() || 'Bengaluru (Hybrid)',
+      location: location?.trim() || city?.trim() || 'Bengaluru, Karnataka',
+      workplaceType: workplaceType || 'Hybrid',
+      country: country?.trim() || 'India',
+      state: state?.trim() || '',
+      city: city?.trim() || '',
       employmentType: employmentType || 'Full-time',
-      experienceMinYears: Number(experienceMinYears) || 2,
-      compensationRangeLabel: compensationRangeLabel?.trim() || 'Competitive CTC',
+      experienceMinYears: Number(experienceMinYears) || 0,
+      experienceMaxYears: experienceMaxYears ? Number(experienceMaxYears) : undefined,
+      compensationRangeLabel:
+        salaryDisclosureStatus === 'undisclosed'
+          ? 'Compensation Not Disclosed'
+          : compensationRangeLabel?.trim() || 'Competitive CTC',
+      salaryMin: salaryMin ? Number(salaryMin) : undefined,
+      salaryMax: salaryMax ? Number(salaryMax) : undefined,
+      salaryCurrency: 'INR' as const,
+      salaryDisclosureStatus: salaryDisclosureStatus || 'disclosed',
+      educationRequirements: educationRequirements?.trim() || '',
       requiredSkills: (requiredSkills || []).filter(Boolean),
       preferredSkills: (preferredSkills || []).filter(Boolean),
+      responsibilities: (responsibilities || []).filter(Boolean),
+      benefits: (benefits || []).filter(Boolean),
+      recruitmentStages:
+        recruitmentStages && recruitmentStages.length > 0
+          ? recruitmentStages
+          : ['Application Review', 'Technical Interview', 'HR Discussion', 'Final Selection'],
+      screeningQuestions: screeningQuestions || [],
+      applicationDeadline:
+        applicationDeadline || new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString(),
+      allowReapplyAfterWithdraw: true,
       description: description.trim(),
-      status: 'published' as const,
-      createdAt: new Date().toISOString(),
+      status: resolvedStatus,
+      publishedAt: resolvedStatus === 'published' ? nowIso : undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
     db.jobs.unshift(created);
     recordAudit({
@@ -1002,38 +2079,462 @@ async function startServer() {
       action: 'JOB_PUBLISHED',
       resourceType: 'job',
       resourceId: created.id,
-      detail: `Published role "${created.title}" for ${org.name}.`,
+      detail: `Created role "${created.title}" (${created.status}) for ${org.name}.`,
     });
     persistAll();
     res.status(201).json(created);
   });
 
-  app.patch('/api/applications/:id/stage', requireAuth, requireRole(['hr']), (req: AuthedRequest, res) => {
+  app.patch('/api/hr/jobs/:jobId', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const job = db.jobs.find(
+      (j) => j.id === req.params.jobId && j.organizationId === user.organizationId
+    );
+    if (!job) {
+      res.status(404).json({ error: 'Job opening not found in your organization.' });
+      return;
+    }
+    const { status, applicationDeadline, compensationRangeLabel, title, description } = req.body as {
+      status?: JobStatus;
+      applicationDeadline?: string;
+      compensationRangeLabel?: string;
+      title?: string;
+      description?: string;
+    };
+    if (status) {
+      job.status = status;
+      if (status === 'published' && !job.publishedAt) {
+        job.publishedAt = new Date().toISOString();
+      }
+    }
+    if (applicationDeadline) job.applicationDeadline = applicationDeadline;
+    if (compensationRangeLabel) job.compensationRangeLabel = compensationRangeLabel;
+    if (title?.trim()) job.title = title.trim();
+    if (description?.trim()) job.description = description.trim();
+    job.updatedAt = new Date().toISOString();
+
+    recordAudit({
+      actor: user,
+      role: req.activeRole!,
+      action: 'JOB_UPDATED',
+      resourceType: 'job',
+      resourceId: job.id,
+      detail: `Updated role "${job.title}" status to ${job.status}.`,
+    });
+    persistAll();
+    res.json(job);
+  });
+
+  app.get('/api/hr/jobs/:jobId/applications', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const job = db.jobs.find(
+      (j) => j.id === req.params.jobId && j.organizationId === user.organizationId
+    );
+    if (!job) {
+      res.status(404).json({ error: 'Job opening not found in your organization.' });
+      return;
+    }
+    const items = db.applications
+      .filter((a) => a.jobId === job.id && a.organizationId === user.organizationId)
+      .map((a) => hydrateHrApplication(db, a));
+    res.json({ items });
+  });
+
+  const handleHrStatusUpdate = (req: AuthedRequest, res: Response) => {
     const user = req.authUser!;
     const db = getDb();
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const appId = req.params.applicationId || req.params.id;
     const appRecord = db.applications.find(
-      (a) => a.id === req.params.id && a.organizationId === user.organizationId
+      (a) => a.id === appId && a.organizationId === user.organizationId
     );
     if (!appRecord) {
       res.status(404).json({ error: 'Application not found in your organization.' });
       return;
     }
-    const { stage, recruiterNotes } = req.body as {
-      stage: ApplicationStage;
+    const { stage, status, recruiterNotes, candidateMessage } = req.body as {
+      stage?: ApplicationStage;
+      status?: ApplicationStatus;
       recruiterNotes?: string;
+      candidateMessage?: string;
     };
-    appRecord.stage = stage;
-    if (typeof recruiterNotes === 'string') {
-      appRecord.recruiterNotes = recruiterNotes;
+
+    const prevStatus = getNormalizedStatus(appRecord);
+    const targetStatus = status || (stage ? toApplicationStatus(stage) : prevStatus);
+    const targetStage = toApplicationStage(targetStatus);
+
+    if (targetStatus !== prevStatus) {
+      const check = canTransitionApplicationStatus(prevStatus, targetStatus, req.activeRole!);
+      if (!check.allowed) {
+        res.status(409).json({ error: check.reason });
+        return;
+      }
     }
-    appRecord.history.push({
-      stage,
-      actorName: user.name,
-      note: recruiterNotes?.trim() || `Stage updated to ${stage} after human review.`,
-      timestamp: new Date().toISOString(),
+
+    const nowIso = new Date().toISOString();
+    appRecord.stage = targetStage;
+    appRecord.applicationStatus = targetStatus;
+    appRecord.updatedAt = nowIso;
+
+    // Store internal recruiter notes strictly in separate private collection!
+    if (!Array.isArray(db.applicationPrivate)) db.applicationPrivate = [];
+    let priv = db.applicationPrivate.find((p) => p.applicationId === appRecord.id);
+    if (!priv) {
+      priv = {
+        applicationId: appRecord.id,
+        organizationId: appRecord.organizationId,
+        internalNotes: '',
+        privateAssessmentReferences: [],
+        reviewerReferences: [user.id],
+        internalDecisionMetadata: {},
+        updatedAt: nowIso,
+      };
+      db.applicationPrivate.unshift(priv);
+    }
+    if (typeof recruiterNotes === 'string') {
+      priv.internalNotes = recruiterNotes;
+      priv.updatedAt = nowIso;
+    }
+
+    const publicTimelineMsg =
+      candidateMessage?.trim() ||
+      (targetStatus !== prevStatus
+        ? `Application status updated to ${APPLICATION_STATUS_LABELS[targetStatus]} by ${appRecord.organizationName}.${
+            targetStatus === 'selected'
+              ? ' Official offer issuance is managed separately in Offer Passport.'
+              : ''
+          }`
+        : undefined);
+
+    if (publicTimelineMsg) {
+      appRecord.history.push({
+        stage: targetStage,
+        actorName: user.name,
+        note: publicTimelineMsg,
+        timestamp: nowIso,
+      });
+    }
+
+    let createdEvent: ApplicationEvent | null = null;
+    if (targetStatus !== prevStatus) {
+      createdEvent = appendApplicationEvent(db, {
+        applicationId: appRecord.id,
+        candidateId: appRecord.candidateId,
+        organizationId: appRecord.organizationId,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: req.activeRole!,
+        eventType: 'status_changed',
+        previousStatus: prevStatus,
+        newStatus: targetStatus,
+        candidateVisibleMessage: publicTimelineMsg!,
+        createdAt: nowIso,
+      });
+
+      const notifCat: NotificationCategory =
+        targetStatus === 'selected' || targetStatus === 'not_selected'
+          ? 'application_decisions'
+          : 'application_updates';
+      createNotificationSafe(db, {
+        recipientId: appRecord.candidateId,
+        category: notifCat,
+        title: `${APPLICATION_STATUS_LABELS[targetStatus]} · ${appRecord.jobTitle}`,
+        description: publicTimelineMsg!,
+        relatedApplicationId: appRecord.id,
+        relatedJobId: appRecord.jobId,
+        actionRoute: 'applications',
+      });
+    }
+
+    recordAudit({
+      actor: user,
+      role: req.activeRole!,
+      action: 'APPLICATION_STATUS_UPDATED',
+      resourceType: 'application',
+      resourceId: appRecord.id,
+      detail: `Updated ${appRecord.candidateName} (${appRecord.jobTitle}) from ${prevStatus} to ${targetStatus}.`,
     });
+
     persistAll();
-    res.json(appRecord);
+    res.json({
+      application: hydrateHrApplication(db, appRecord),
+      event: createdEvent,
+      privateRecord: priv,
+    });
+  };
+
+  app.patch('/api/hr/applications/:applicationId/status', requireAuth, requireRole(['hr', 'company_admin']), handleHrStatusUpdate);
+  app.patch('/api/applications/:id/stage', requireAuth, requireRole(['hr', 'company_admin']), handleHrStatusUpdate);
+
+  app.post('/api/hr/applications/:applicationId/interviews', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const appRecord = db.applications.find(
+      (a) => a.id === req.params.applicationId && a.organizationId === user.organizationId
+    );
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found in your organization.' });
+      return;
+    }
+    if (getNormalizedStatus(appRecord) === 'withdrawn') {
+      res.status(409).json({ error: 'Cannot schedule interview for a withdrawn application.' });
+      return;
+    }
+
+    const {
+      interviewType,
+      interviewFormat,
+      scheduledAt,
+      durationMinutes,
+      timeZone,
+      locationOrMeetingReference,
+      instructions,
+    } = req.body as {
+      interviewType?: InterviewInvite['interviewType'];
+      interviewFormat?: InterviewFormat;
+      scheduledAt?: string;
+      durationMinutes?: number;
+      timeZone?: string;
+      locationOrMeetingReference?: string;
+      instructions?: string;
+    };
+
+    if (!scheduledAt || Number.isNaN(Date.parse(scheduledAt))) {
+      res.status(400).json({ error: 'Valid UTC scheduledAt timestamp is required.' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const invite: InterviewInvite = {
+      interviewId: `intv-inv-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      applicationId: appRecord.id,
+      jobId: appRecord.jobId,
+      jobTitle: appRecord.jobTitle,
+      organizationId: appRecord.organizationId,
+      organizationName: appRecord.organizationName,
+      candidateId: appRecord.candidateId,
+      candidateName: appRecord.candidateName,
+      createdBy: user.id,
+      createdByName: user.name,
+      interviewType: interviewType || 'Technical',
+      interviewFormat: interviewFormat || 'Video',
+      scheduledAt: new Date(scheduledAt).toISOString(),
+      durationMinutes: Math.max(15, Math.min(240, Number(durationMinutes) || 45)),
+      timeZone: timeZone || 'Asia/Kolkata',
+      locationOrMeetingReference:
+        locationOrMeetingReference?.trim() ||
+        `https://meet.ofrion.in/session/${appRecord.id}-${Date.now().toString(36)}`,
+      recruiterContact: user.email,
+      interviewStatus: 'awaiting_response',
+      instructions:
+        instructions?.trim() ||
+        'Please test your microphone and review your frozen resume snapshot prior to the session.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (!Array.isArray(db.interviewInvites)) db.interviewInvites = [];
+    db.interviewInvites.unshift(invite);
+
+    const prevStatus = getNormalizedStatus(appRecord);
+    appRecord.stage = 'Interview scheduled';
+    appRecord.applicationStatus = 'interview_scheduled';
+    appRecord.updatedAt = nowIso;
+    appRecord.history.push({
+      stage: 'Interview scheduled',
+      actorName: user.name,
+      note: `${invite.interviewType} (${invite.interviewFormat}) interview invitation sent.`,
+      timestamp: nowIso,
+    });
+
+    const ev = appendApplicationEvent(db, {
+      applicationId: appRecord.id,
+      candidateId: appRecord.candidateId,
+      organizationId: appRecord.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: req.activeRole!,
+      eventType: 'interview_invited',
+      previousStatus: prevStatus,
+      newStatus: 'interview_scheduled',
+      candidateVisibleMessage: `${invite.interviewType} (${invite.interviewFormat}) interview invitation sent by ${appRecord.organizationName}.`,
+      createdAt: nowIso,
+    });
+
+    createNotificationSafe(db, {
+      recipientId: appRecord.candidateId,
+      category: 'interview_invitations',
+      title: `Interview invitation · ${appRecord.organizationName}`,
+      description: `${invite.interviewType} (${invite.interviewFormat}) scheduled for ${appRecord.jobTitle}. Please confirm or request reschedule.`,
+      relatedApplicationId: appRecord.id,
+      relatedJobId: appRecord.jobId,
+      actionRoute: 'interviews',
+    });
+
+    persistAll();
+    res.status(201).json({
+      interview: invite,
+      application: hydrateHrApplication(db, appRecord),
+      event: ev,
+    });
+  });
+
+  app.patch('/api/hr/interviews/:interviewId', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const invite = (db.interviewInvites || []).find(
+      (i) => i.interviewId === req.params.interviewId && i.organizationId === user.organizationId
+    );
+    if (!invite) {
+      res.status(404).json({ error: 'Interview invitation not found in your organization.' });
+      return;
+    }
+
+    const { scheduledAt, interviewStatus, instructions, reason } = req.body as {
+      scheduledAt?: string;
+      interviewStatus?: InterviewInvite['interviewStatus'];
+      instructions?: string;
+      reason?: string;
+    };
+    const nowIso = new Date().toISOString();
+    let eventType: ApplicationEvent['eventType'] = 'interview_rescheduled';
+    let message = `Interview details updated by ${user.name}.`;
+
+    if (scheduledAt && !Number.isNaN(Date.parse(scheduledAt))) {
+      invite.scheduledAt = new Date(scheduledAt).toISOString();
+      invite.interviewStatus = 'awaiting_response';
+      eventType = 'interview_rescheduled';
+      message = `Interview rescheduled by ${invite.organizationName}${reason ? ` (${reason})` : ''}. Please confirm updated slot.`;
+    }
+    if (interviewStatus) {
+      const check = canTransitionInterviewStatus(invite.interviewStatus, interviewStatus, req.activeRole!);
+      if (!check.allowed) {
+        res.status(409).json({ error: check.reason });
+        return;
+      }
+      invite.interviewStatus = interviewStatus;
+      if (interviewStatus === 'cancelled') {
+        eventType = 'interview_cancelled';
+        message = `Interview cancelled by ${invite.organizationName}${reason ? `: ${reason}` : '.'}`;
+      }
+    }
+    if (instructions?.trim()) {
+      invite.instructions = instructions.trim();
+    }
+    invite.updatedAt = nowIso;
+
+    const ev = appendApplicationEvent(db, {
+      applicationId: invite.applicationId,
+      candidateId: invite.candidateId,
+      organizationId: invite.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: req.activeRole!,
+      eventType,
+      candidateVisibleMessage: message,
+      createdAt: nowIso,
+    });
+
+    createNotificationSafe(db, {
+      recipientId: invite.candidateId,
+      category: 'interview_changes',
+      title: `Interview update · ${invite.organizationName}`,
+      description: message,
+      relatedApplicationId: invite.applicationId,
+      relatedJobId: invite.jobId,
+      actionRoute: 'interviews',
+    });
+
+    persistAll();
+    res.json({ interview: invite, event: ev });
+  });
+
+  app.post('/api/hr/applications/:applicationId/messages', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+    const db = getDb();
+    const user = req.authUser!;
+    const access = verifyHrOrgAccess(db, user);
+    if (!access.ok) {
+      res.status(access.status).json({ error: access.error });
+      return;
+    }
+    const appRecord = db.applications.find(
+      (a) => a.id === req.params.applicationId && a.organizationId === user.organizationId
+    );
+    if (!appRecord) {
+      res.status(404).json({ error: 'Application not found in your organization.' });
+      return;
+    }
+    const { messageBody } = req.body as { messageBody?: string };
+    if (!messageBody?.trim()) {
+      res.status(400).json({ error: 'Message body is required.' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const msg: ApplicationMessage = {
+      messageId: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      applicationId: appRecord.id,
+      senderId: user.id,
+      senderName: user.name,
+      senderRole: req.activeRole!,
+      recipientId: appRecord.candidateId,
+      messageBody: messageBody.trim(),
+      messageType: 'recruiter_update',
+      createdAt: nowIso,
+    };
+    if (!Array.isArray(db.applicationMessages)) db.applicationMessages = [];
+    db.applicationMessages.push(msg);
+
+    const ev = appendApplicationEvent(db, {
+      applicationId: appRecord.id,
+      candidateId: appRecord.candidateId,
+      organizationId: appRecord.organizationId,
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: req.activeRole!,
+      eventType: 'message_sent',
+      candidateVisibleMessage: `Message received from ${user.name} (${appRecord.organizationName}).`,
+      createdAt: nowIso,
+    });
+
+    createNotificationSafe(db, {
+      recipientId: appRecord.candidateId,
+      category: 'recruiter_messages',
+      title: `Message from ${user.name} · ${appRecord.organizationName}`,
+      description: messageBody.trim().slice(0, 140),
+      relatedApplicationId: appRecord.id,
+      relatedJobId: appRecord.jobId,
+      actionRoute: 'applications',
+    });
+
+    persistAll();
+    res.status(201).json({ message: msg, event: ev });
   });
 
   // ==========================================
@@ -2059,6 +3560,12 @@ async function startServer() {
     res.json(bl);
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   // ==========================================
   // VITE MIDDLEWARE (DEV) OR STATIC DIST (PROD)
   // ==========================================
@@ -2084,7 +3591,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start OFRION server:', err);
-  process.exit(1);
-});
+if (process.env.OFRION_NO_AUTOSTART !== '1') {
+  startServer().catch((err) => {
+    console.error('Failed to start OFRION server:', err);
+    process.exit(1);
+  });
+}

@@ -278,3 +278,78 @@ export async function extractOfferFieldsWithGemini(params: {
     extractionSource: params.pdfBase64 ? 'gemini-pdf' : 'gemini-text',
   };
 }
+
+export async function generateJobFitExplanationWithGemini(params: {
+  jobTitle: string;
+  companyName: string;
+  requiredSkills: string[];
+  preferredSkills: string[];
+  jobDescription: string;
+  resume: ResumeData;
+  matchedSkills: string[];
+  missingRequiredSkills: string[];
+}): Promise<{
+  summary: string;
+  relevantExperienceHighlights: string[];
+  relevantProjects: string[];
+  educationMatch: string;
+  actionableRecommendations: string[];
+}> {
+  const ai = getClient();
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: [
+      `Target Role: ${params.jobTitle} at ${params.companyName}`,
+      `Required Skills: ${params.requiredSkills.join(', ')}`,
+      `Preferred Skills: ${params.preferredSkills.join(', ')}`,
+      `JD Excerpt: ${params.jobDescription.slice(0, 1400)}`,
+      `Candidate Summary: ${params.resume.summary}`,
+      `Candidate Skills: ${params.resume.skills.join(', ')}`,
+      `Candidate Education: ${params.resume.education.map((e) => `${e.degree} (${e.institution})`).join('; ')}`,
+      `Candidate Projects: ${params.resume.projects.map((p) => `${p.name} [${p.techStack}]: ${p.summary}`).join('; ')}`,
+      `Deterministic Matched Skills: ${params.matchedSkills.join(', ')}`,
+      `Deterministic Missing Required Skills: ${params.missingRequiredSkills.join(', ')}`,
+      'Provide a candidate-private, factual job-fit explanation highlighting relevant projects, experience evidence, education compatibility, and honest improvement suggestions without fabricating facts or claiming official ATS vendor scoring.',
+    ].join('\n'),
+    config: {
+      systemInstruction:
+        'Provide factual, explainable job-to-resume compatibility notes strictly for the candidate. Never fabricate skills or claim automatic hiring outcomes.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          summary: { type: Type.STRING },
+          relevantExperienceHighlights: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          relevantProjects: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          educationMatch: { type: Type.STRING },
+          actionableRecommendations: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+        },
+        required: [
+          'summary',
+          'relevantExperienceHighlights',
+          'relevantProjects',
+          'educationMatch',
+          'actionableRecommendations',
+        ],
+      },
+    },
+  });
+
+  return JSON.parse((response.text ?? '{}').trim()) as {
+    summary: string;
+    relevantExperienceHighlights: string[];
+    relevantProjects: string[];
+    educationMatch: string;
+    actionableRecommendations: string[];
+  };
+}
+

@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import {
+  Bell,
+  Bookmark,
   Briefcase,
   Building2,
+  Calendar,
+  Compass,
   FileCheck2,
   FileText,
   Home,
@@ -40,6 +44,8 @@ interface WorkspaceShellProps {
   activeRole: PortalRole;
   activeTab: string;
   personas: PersonaOption[];
+  unreadNotificationsCount?: number;
+  awaitingInterviewsCount?: number;
   onSelectTab: (tabId: string) => void;
   onSwitchPersona: (userId: string, role?: PortalRole) => void;
   onExitToLanding: () => void;
@@ -49,10 +55,14 @@ interface WorkspaceShellProps {
 const NAV_BY_ROLE: Record<PortalRole, NavItem[]> = {
   candidate: [
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+    { id: 'jobs', label: 'Find Jobs', group: 'Job Manager', icon: Compass },
+    { id: 'applications', label: 'My Applications', group: 'Job Manager', icon: Briefcase },
+    { id: 'saved-jobs', label: 'Saved Jobs', group: 'Job Manager', icon: Bookmark },
+    { id: 'interviews', label: 'Interviews', group: 'Job Manager', icon: Calendar },
+    { id: 'notifications', label: 'Notifications', group: 'Job Manager', icon: Bell },
     { id: 'career-studio', label: 'Career Studio', group: 'Career Prep', icon: FileText },
     { id: 'ats-analyzer', label: 'ATS Analyzer', group: 'Career Prep', icon: Target },
     { id: 'interview-coach', label: 'AI Interview Coach', group: 'Career Prep', icon: MessageSquareCode },
-    { id: 'jobs', label: 'Jobs & Applications', group: 'Hiring', icon: Briefcase },
     { id: 'integrity-detector', label: 'Fake & Duplicate Offers', group: 'Core Trust Pillars', highlighted: true, icon: FileCheck2 },
     { id: 'offer-passport', label: 'Consent CTC Sharing', group: 'Core Trust Pillars', highlighted: true, icon: KeyRound },
     { id: 'ecosystem-transparency', label: 'Transparent Ecosystem', group: 'Core Trust Pillars', highlighted: true, icon: Scale },
@@ -104,6 +114,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   activeRole,
   activeTab,
   personas,
+  unreadNotificationsCount = 0,
+  awaitingInterviewsCount = 0,
   onSelectTab,
   onSwitchPersona,
   onExitToLanding,
@@ -130,7 +142,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
   return (
     <div className="min-h-screen trust-ambient-bg flex flex-col lg:flex-row">
-      {/* BrainBloom-inspired Frosted Glass Sidebar */}
+      {/* Frosted Glass Sidebar */}
       <aside className="no-print w-full lg:w-[256px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 glass-nav flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/70">
@@ -197,6 +209,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 if (item.group) {
                   lastGroup = item.group;
                 }
+                const count =
+                  item.id === 'notifications' && unreadNotificationsCount > 0
+                    ? unreadNotificationsCount
+                    : item.id === 'interviews' && awaitingInterviewsCount > 0
+                    ? awaitingInterviewsCount
+                    : 0;
+
                 return (
                   <React.Fragment key={item.id}>
                     {showGroup && (
@@ -207,14 +226,27 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectTab(item.id)}
-                      className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all whitespace-nowrap cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'nova-nav-active'
                           : 'text-slate-600 hover:bg-white/85 hover:text-slate-900'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {count > 0 && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums shrink-0 ${
+                            isActive
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-200/80 text-slate-800'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
                     </button>
                   </React.Fragment>
                 );
@@ -235,7 +267,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectTab(item.id)}
-                      className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all whitespace-nowrap cursor-pointer ${
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'nova-nav-active'
                           : 'text-slate-700 hover:bg-white/90 hover:text-[#1e3a6e]'
@@ -294,7 +326,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     key={qr.role}
                     type="button"
                     onClick={() => onSwitchPersona(qr.userId, qr.role)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
                         ? 'bg-[#1e3a6e] text-white'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
@@ -305,6 +337,22 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 );
               })}
             </div>
+
+            {activeRole === 'candidate' && (
+              <button
+                type="button"
+                onClick={() => onSelectTab('notifications')}
+                aria-label={`Notifications (${unreadNotificationsCount} unread)`}
+                className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <Bell className="h-3.5 w-3.5 text-[#1e3a6e]" aria-hidden="true" />
+                {unreadNotificationsCount > 0 && (
+                  <span className="font-mono text-[11px] font-bold text-[#1e3a6e] tabular-nums">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             <form
               onSubmit={handleHeaderJump}

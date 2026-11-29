@@ -32,6 +32,55 @@ export type ApplicationStage =
   | 'Rejected'
   | 'Withdrawn';
 
+export type ApplicationStatus =
+  | 'applied'
+  | 'under_review'
+  | 'shortlisted'
+  | 'assessment_pending'
+  | 'interview_scheduled'
+  | 'selected'
+  | 'not_selected'
+  | 'withdrawn';
+
+export type JobStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'published'
+  | 'paused'
+  | 'closed'
+  | 'archived';
+
+export type WorkplaceType = 'Remote' | 'Hybrid' | 'On-site';
+
+export type SalaryDisclosureStatus = 'disclosed' | 'undisclosed';
+
+export type InterviewStatus =
+  | 'invited'
+  | 'awaiting_response'
+  | 'confirmed'
+  | 'reschedule_requested'
+  | 'cancelled'
+  | 'completed'
+  | 'no_show';
+
+export type InterviewFormat = 'Video' | 'Phone' | 'In-person' | 'Technical Panel';
+
+export type NotificationCategory =
+  | 'application_updates'
+  | 'interview_invitations'
+  | 'interview_changes'
+  | 'recruiter_messages'
+  | 'job_deadline_reminders'
+  | 'application_decisions'
+  | 'offer_updates';
+
+export interface ScreeningQuestion {
+  id: string;
+  prompt: string;
+  required: boolean;
+  type: 'text' | 'yes_no' | 'number';
+}
+
 export interface UserAccount {
   id: string;
   name: string;
@@ -43,6 +92,7 @@ export interface UserAccount {
   organizationId?: string;
   isAuthorizedIssuer?: boolean;
   holderPublicKeyPem?: string;
+  preferredTimeZone?: string;
 }
 
 export interface Organization {
@@ -51,6 +101,8 @@ export interface Organization {
   domain: string;
   website: string;
   city: string;
+  industry?: string;
+  description?: string;
   registrationId: string;
   authorizedRepName: string;
   authorizedRepEmail: string;
@@ -203,17 +255,83 @@ export interface JobOpening {
   id: string;
   organizationId: string;
   organizationName: string;
+  createdBy?: string;
+  slug?: string;
   title: string;
   department: string;
   location: string;
-  employmentType: 'Full-time' | 'Internship' | 'Contract';
+  workplaceType?: WorkplaceType;
+  country?: string;
+  state?: string;
+  city?: string;
+  employmentType: 'Full-time' | 'Part-time' | 'Internship' | 'Contract';
   experienceMinYears: number;
+  experienceMaxYears?: number;
   compensationRangeLabel: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryCurrency?: 'INR' | 'USD';
+  salaryDisclosureStatus?: SalaryDisclosureStatus;
+  educationRequirements?: string;
   requiredSkills: string[];
   preferredSkills: string[];
   description: string;
-  status: 'published' | 'paused' | 'closed';
+  responsibilities?: string[];
+  benefits?: string[];
+  recruitmentStages?: string[];
+  screeningQuestions?: ScreeningQuestion[];
+  requiredDocuments?: string[];
+  applicationInstructions?: string;
+  applicationDeadline?: string;
+  allowReapplyAfterWithdraw?: boolean;
+  status: JobStatus;
+  publishedAt?: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface PublicJobProjection extends JobOpening {
+  organizationVerified: boolean;
+  organizationCity?: string;
+  organizationWebsite?: string;
+  organizationIndustry?: string;
+  organizationDescription?: string;
+  isExpired: boolean;
+  isOpenForApplications: boolean;
+}
+
+export interface ResumeSnapshotRecord {
+  snapshotId: string;
+  applicationId: string;
+  candidateId: string;
+  resumeVersionId: string;
+  resumeLabel: string;
+  fileName: string;
+  mimeType: string;
+  sourceType: 'career_studio' | 'uploaded_document';
+  sha256Hash: string;
+  frozenResumeData?: ResumeData;
+  uploadedContentBase64?: string;
+  textPreview: string;
+  originalMetadata: {
+    targetRole: string;
+    templateId?: ResumeTemplateId;
+    updatedAt: string;
+  };
+  submittedAt: string;
+}
+
+export interface ScreeningAnswer {
+  questionId: string;
+  prompt: string;
+  answer: string;
+}
+
+export interface ApplicationConsentSnapshot {
+  approved: boolean;
+  policyVersion: string;
+  consentedAt: string;
+  disclosedFields: string[];
 }
 
 export interface JobApplication {
@@ -225,19 +343,130 @@ export interface JobApplication {
   candidateId: string;
   candidateName: string;
   candidateEmail: string;
+  candidatePhone?: string;
+  candidateLocation?: string;
   resumeVersionId: string;
   resumeLabel: string;
+  submittedResumeSnapshotId?: string;
+  submittedResumeHash?: string;
+  coverLetterSnapshot?: string;
+  screeningAnswers?: ScreeningAnswer[];
+  consentSnapshot?: ApplicationConsentSnapshot;
+  idempotencyReference?: string;
   stage: ApplicationStage;
+  applicationStatus?: ApplicationStatus;
   atsMatchScore: number;
   matchedSkills: string[];
   missingSkills: string[];
-  recruiterNotes: string;
+  recruiterNotes?: string;
   history: {
     stage: ApplicationStage;
     actorName: string;
     note: string;
     timestamp: string;
   }[];
+  submittedAt?: string;
+  updatedAt?: string;
+  withdrawnAt?: string;
+  createdAt: string;
+}
+
+export interface ApplicationEvent {
+  eventId: string;
+  applicationId: string;
+  candidateId: string;
+  organizationId: string;
+  actorId: string;
+  actorName: string;
+  actorRole: PortalRole | 'system';
+  eventType:
+    | 'application_submitted'
+    | 'application_received'
+    | 'status_changed'
+    | 'interview_invited'
+    | 'interview_responded'
+    | 'interview_rescheduled'
+    | 'interview_cancelled'
+    | 'message_sent'
+    | 'application_withdrawn';
+  previousStatus?: ApplicationStatus;
+  newStatus?: ApplicationStatus;
+  candidateVisibleMessage: string;
+  createdAt: string;
+  metadata?: Record<string, string | number | boolean>;
+}
+
+export interface ApplicationPrivateRecord {
+  applicationId: string;
+  organizationId: string;
+  internalNotes: string;
+  privateAssessmentReferences: string[];
+  reviewerReferences: string[];
+  internalDecisionMetadata: Record<string, string>;
+  updatedAt: string;
+}
+
+export interface SavedJobRecord {
+  id: string;
+  candidateId: string;
+  jobId: string;
+  organizationId: string;
+  savedAt: string;
+}
+
+export interface InterviewInvite {
+  interviewId: string;
+  applicationId: string;
+  jobId: string;
+  jobTitle: string;
+  organizationId: string;
+  organizationName: string;
+  candidateId: string;
+  candidateName: string;
+  createdBy: string;
+  createdByName: string;
+  interviewType: 'Technical' | 'HR' | 'Behavioral' | 'Assessment' | 'Final';
+  interviewFormat: InterviewFormat;
+  scheduledAt: string;
+  durationMinutes: number;
+  timeZone: string;
+  locationOrMeetingReference: string;
+  recruiterContact?: string;
+  candidateResponse?: {
+    action: 'accepted' | 'declined' | 'reschedule_requested';
+    reason?: string;
+    proposedAt?: string;
+    respondedAt: string;
+  };
+  interviewStatus: InterviewStatus;
+  instructions: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplicationMessage {
+  messageId: string;
+  applicationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: PortalRole;
+  recipientId: string;
+  messageBody: string;
+  messageType: 'recruiter_update' | 'candidate_reply' | 'interview_note';
+  createdAt: string;
+  readAt?: string;
+}
+
+export interface AppNotification {
+  notificationId: string;
+  recipientId: string;
+  category: NotificationCategory;
+  title: string;
+  description: string;
+  relatedApplicationId?: string;
+  relatedJobId?: string;
+  actionRoute: string;
+  isRead: boolean;
   createdAt: string;
 }
 

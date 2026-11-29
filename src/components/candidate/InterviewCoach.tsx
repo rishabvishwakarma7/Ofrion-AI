@@ -1,23 +1,31 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Send, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
 import type { InterviewEvaluationTurn, InterviewSession } from '../../types/offertrust';
 
 interface InterviewCoachProps {
   sessions: InterviewSession[];
+  initialJobTitle?: string;
   onSessionUpdated: (session: InterviewSession) => void;
 }
 
 export const InterviewCoach: React.FC<InterviewCoachProps> = ({
   sessions,
+  initialJobTitle,
   onSessionUpdated,
 }) => {
-  const [jobTitle, setJobTitle] = useState('Senior Frontend Engineer');
+  const [jobTitle, setJobTitle] = useState(initialJobTitle || 'Senior Frontend Engineer');
   const [interviewType, setInterviewType] = useState<
     'Technical' | 'HR' | 'Behavioral' | 'Resume-Based'
   >('Technical');
   const [difficulty, setDifficulty] = useState<'Entry' | 'Mid' | 'Senior'>('Mid');
   const [consentChecked, setConsentChecked] = useState(true);
+
+  useEffect(() => {
+    if (initialJobTitle?.trim()) {
+      setJobTitle(initialJobTitle.trim());
+    }
+  }, [initialJobTitle]);
 
   const [activeSession, setActiveSession] = useState<InterviewSession | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<{

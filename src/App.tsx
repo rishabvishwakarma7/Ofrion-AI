@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { WorkspaceShell, type PersonaOption } from './components/WorkspaceShell';
+import { ApplicationDetailsView } from './components/candidate/ApplicationDetailsView';
 import { AtsAnalyzer } from './components/candidate/AtsAnalyzer';
 import { CandidateDashboard } from './components/candidate/CandidateDashboard';
-import { CandidateJobs } from './components/candidate/CandidateJobs';
 import { CareerStudio } from './components/candidate/CareerStudio';
+import { FindJobsView } from './components/candidate/FindJobsView';
 import { InterviewCoach } from './components/candidate/InterviewCoach';
+import {
+  CandidateInterviewsView,
+  NotificationCenterView,
+} from './components/candidate/InterviewsAndNotificationsView';
+import { JobDetailsView } from './components/candidate/JobDetailsView';
+import { MyApplicationsView } from './components/candidate/MyApplicationsView';
 import { OfferPassportWallet } from './components/candidate/OfferPassportWallet';
+import { SavedJobsView } from './components/candidate/SavedJobsView';
+import { SmartApplyWizard } from './components/candidate/SmartApplyWizard';
 import { HrDashboard } from './components/hr/HrDashboard';
 import { HrOffersConsole } from './components/hr/HrOffersConsole';
 import { HrPipeline } from './components/hr/HrPipeline';
@@ -20,25 +29,32 @@ import {
   FraudAndBlacklistHub,
 } from './components/TrustPillarsViews';
 import { apiRequest, setMemorySessionToken } from './lib/apiClient';
+import { getNormalizedStatus } from './lib/jobManager';
 import type {
+  ApplicationEvent,
+  ApplicationMessage,
+  ApplicationPrivateRecord,
+  AppNotification,
   AtsAnalysisReport,
   AuditEvent,
   EmploymentOffer,
   FraudReport,
+  InterviewInvite,
   InterviewSession,
   IssuerAuthorization,
   JobApplication,
-  JobOpening,
   LedgerBlock,
   OfferIntegrityCase,
   OfferProofPresentation,
   OfferProofRequest,
   Organization,
   PortalRole,
+  PublicJobProjection,
   PublicSigningKey,
   RecruitmentTrendMetrics,
   RestrictedBlacklistRecord,
   ResumeVersion,
+  SavedJobRecord,
   SignedOfferCredential,
   UserAccount,
 } from './types/offertrust';
@@ -61,8 +77,14 @@ interface WorkspacePayload {
   resumes?: ResumeVersion[];
   atsReports?: AtsAnalysisReport[];
   interviewSessions?: InterviewSession[];
-  jobs?: JobOpening[];
+  jobs?: PublicJobProjection[];
   applications?: JobApplication[];
+  applicationEvents?: ApplicationEvent[];
+  applicationPrivate?: ApplicationPrivateRecord[];
+  savedJobs?: SavedJobRecord[];
+  interviewInvites?: InterviewInvite[];
+  applicationMessages?: ApplicationMessage[];
+  notifications?: AppNotification[];
   offers?: EmploymentOffer[];
   credentials?: SignedOfferCredential[];
   proofRequests?: OfferProofRequest[];
@@ -104,6 +126,23 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Sub-view navigation state for Candidate Job Application Manager
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [applyJobId, setApplyJobId] = useState<string | null>(null);
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null);
+  const [coachJobTitle, setCoachJobTitle] = useState<string>('');
+
+  const clearSubViews = () => {
+    setSelectedJobId(null);
+    setApplyJobId(null);
+    setSelectedApplicationId(null);
+  };
+
+  const navigateTab = (tabId: string) => {
+    clearSubViews();
+    setActiveTab(tabId);
+  };
+
   const loadBootstrap = useCallback(async () => {
     const data = await apiRequest<BootstrapData>('/api/bootstrap');
     setBootstrap(data);
@@ -113,6 +152,7 @@ export default function App() {
   const enterWorkspace = useCallback(async (userId: string, role?: PortalRole) => {
     setLoading(true);
     setError(null);
+    clearSubViews();
     try {
       const authRes = await apiRequest<{
         token: string;
@@ -150,6 +190,7 @@ export default function App() {
     await loadBootstrap();
     const ws = await apiRequest<WorkspacePayload>('/api/workspace');
     setWorkspace(ws);
+    clearSubViews();
     setActiveTab('career-studio');
   };
 
@@ -181,7 +222,7 @@ export default function App() {
       <div className="min-h-screen trust-ambient-bg flex items-center justify-center p-6">
         <div className="glass-panel rounded-2xl px-8 py-6 text-center space-y-2">
           <p className="text-lg font-bold text-slate-900 font-display">OFRION</p>
-          <p className="text-xs text-slate-500">Loading recruitment & verification workspace...</p>
+          <p className="text-xs text-slate-500">Loading recruitment &amp; verification workspace...</p>
         </div>
       </div>
     );
@@ -208,17 +249,92 @@ export default function App() {
     setWorkspace((prev) => (prev ? updater(prev) : prev));
   };
 
+  const handleToggleSaveJob = async (jobId: string, currentlySaved: boolean) => {
+    setError(null);
+    try {
+      if (currentlySaved) {
+        await apiRequest(`/api/jobs/${jobId}/save`, { method: 'DELETE' });
+        updateWorkspace((prev) => ({
+          ...prev,
+          savedJobs: (prev.savedJobs || []).filter((s) => s.jobId !== jobId),
+        }));
+      } else {
+        const record = await apiRequest<SavedJobRecord>(`/api/jobs/${jobId}/save`, {
+          method: 'POST',
+        });
+        updateWorkspace((prev) => {
+          const list = prev.savedJobs || [];
+          if (list.some((s) => s.jobId === jobId)) return prev;
+          return { ...prev, savedJobs: [record, ...list] };
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update saved jobs.');
+    }
+  };
+
+  const openJobDetails = (jobId: string) => {
+    setApplyJobId(null);
+    setSelectedApplicationId(null);
+    setSelectedJobId(jobId);
+    setActiveTab('jobs');
+  };
+
+  const openSmartApply = (jobId: string) => {
+    setSelectedApplicationId(null);
+    setSelectedJobId(jobId);
+    setApplyJobId(jobId);
+    setActiveTab('jobs');
+  };
+
+  const openApplicationDetails = (applicationId: string) => {
+    setSelectedJobId(null);
+    setApplyJobId(null);
+    setSelectedApplicationId(applicationId);
+    setActiveTab('applications');
+  };
+
+  const openCoachWithRole = (jobTitle: string) => {
+    setCoachJobTitle(jobTitle);
+    clearSubViews();
+    setActiveTab('interview-coach');
+  };
+
+  const candidateTimeZone = workspace.user.preferredTimeZone || 'Asia/Kolkata';
+  const candidateJobs = workspace.jobs || [];
+  const candidateApplications = workspace.applications || [];
+  const candidateSavedJobs = workspace.savedJobs || [];
+  const candidateInterviews = workspace.interviewInvites || [];
+  const candidateNotifications = workspace.notifications || [];
+  const unreadNotifsCount = candidateNotifications.filter((n) => !n.isRead).length;
+  const awaitingIntvsCount = candidateInterviews.filter(
+    (i) => i.interviewStatus === 'invited' || i.interviewStatus === 'awaiting_response'
+  ).length;
+
+  const activeJobForDetails = selectedJobId
+    ? candidateJobs.find((j) => j.id === selectedJobId) || null
+    : null;
+  const activeJobForWizard = applyJobId
+    ? candidateJobs.find((j) => j.id === applyJobId) || null
+    : null;
+  const activeApplication = selectedApplicationId
+    ? candidateApplications.find((a) => a.id === selectedApplicationId) || null
+    : null;
+
   return (
     <WorkspaceShell
       user={workspace.user}
       activeRole={workspace.role}
       activeTab={activeTab}
       personas={bootstrap?.personas || []}
-      onSelectTab={setActiveTab}
+      unreadNotificationsCount={unreadNotifsCount}
+      awaitingInterviewsCount={awaitingIntvsCount}
+      onSelectTab={navigateTab}
       onSwitchPersona={enterWorkspace}
       onExitToLanding={() => {
         setMemorySessionToken(null);
         setWorkspace(null);
+        clearSubViews();
         void loadBootstrap();
       }}
     >
@@ -237,13 +353,186 @@ export default function App() {
               resumes={workspace.resumes || []}
               atsReports={workspace.atsReports || []}
               interviewSessions={workspace.interviewSessions || []}
-              applications={workspace.applications || []}
+              applications={candidateApplications}
+              jobs={candidateJobs}
+              savedJobs={candidateSavedJobs}
+              interviewInvites={candidateInterviews}
+              applicationEvents={workspace.applicationEvents || []}
+              notifications={candidateNotifications}
               offers={workspace.offers || []}
               credentials={workspace.credentials || []}
               proofRequests={workspace.proofRequests || []}
-              onNavigate={setActiveTab}
+              onNavigate={navigateTab}
+              onViewJob={openJobDetails}
+              onViewApplication={openApplicationDetails}
+              onOpenCoach={openCoachWithRole}
             />
           )}
+
+          {activeTab === 'jobs' && (
+            <>
+              {activeJobForWizard ? (
+                <SmartApplyWizard
+                  user={workspace.user}
+                  job={activeJobForWizard}
+                  resumes={workspace.resumes || []}
+                  onCancel={() => setApplyJobId(null)}
+                  onSubmitted={({ application, event }) =>
+                    updateWorkspace((prev) => ({
+                      ...prev,
+                      applications: [
+                        application,
+                        ...(prev.applications || []).filter((a) => a.id !== application.id),
+                      ],
+                      applicationEvents: [event, ...(prev.applicationEvents || [])],
+                    }))
+                  }
+                  onViewApplication={openApplicationDetails}
+                />
+              ) : activeJobForDetails ? (
+                <JobDetailsView
+                  job={activeJobForDetails}
+                  resumes={workspace.resumes || []}
+                  isSaved={candidateSavedJobs.some((s) => s.jobId === activeJobForDetails.id)}
+                  existingApplication={candidateApplications.find(
+                    (a) =>
+                      a.jobId === activeJobForDetails.id &&
+                      getNormalizedStatus(a) !== 'withdrawn'
+                  )}
+                  onBack={() => setSelectedJobId(null)}
+                  onToggleSave={handleToggleSaveJob}
+                  onStartApply={openSmartApply}
+                  onViewApplication={openApplicationDetails}
+                />
+              ) : (
+                <FindJobsView
+                  jobs={candidateJobs}
+                  resumes={workspace.resumes || []}
+                  applications={candidateApplications}
+                  savedJobs={candidateSavedJobs}
+                  onToggleSave={handleToggleSaveJob}
+                  onViewDetails={openJobDetails}
+                  onStartApply={openSmartApply}
+                />
+              )}
+            </>
+          )}
+
+          {activeTab === 'applications' && (
+            <>
+              {activeApplication ? (
+                <ApplicationDetailsView
+                  application={activeApplication}
+                  events={workspace.applicationEvents || []}
+                  messages={workspace.applicationMessages || []}
+                  interviews={candidateInterviews}
+                  timeZone={candidateTimeZone}
+                  onBack={() => setSelectedApplicationId(null)}
+                  onWithdrawn={(updatedApp, event) =>
+                    updateWorkspace((prev) => ({
+                      ...prev,
+                      applications: (prev.applications || []).map((a) =>
+                        a.id === updatedApp.id ? updatedApp : a
+                      ),
+                      applicationEvents: [event, ...(prev.applicationEvents || [])],
+                      interviewInvites: (prev.interviewInvites || []).map((inv) =>
+                        inv.applicationId === updatedApp.id
+                          ? { ...inv, interviewStatus: 'cancelled' }
+                          : inv
+                      ),
+                    }))
+                  }
+                  onMessageSent={(msg) =>
+                    updateWorkspace((prev) => ({
+                      ...prev,
+                      applicationMessages: [...(prev.applicationMessages || []), msg],
+                    }))
+                  }
+                  onOpenInterviews={() => navigateTab('interviews')}
+                  onOpenCoach={openCoachWithRole}
+                />
+              ) : (
+                <MyApplicationsView
+                  applications={candidateApplications}
+                  timeZone={candidateTimeZone}
+                  onViewApplication={openApplicationDetails}
+                  onExploreJobs={() => navigateTab('jobs')}
+                />
+              )}
+            </>
+          )}
+
+          {activeTab === 'saved-jobs' && (
+            <SavedJobsView
+              savedJobs={candidateSavedJobs}
+              jobs={candidateJobs}
+              applications={candidateApplications}
+              onRemoveSaved={(jobId) => handleToggleSaveJob(jobId, true)}
+              onViewDetails={openJobDetails}
+              onStartApply={openSmartApply}
+              onExploreJobs={() => navigateTab('jobs')}
+            />
+          )}
+
+          {activeTab === 'interviews' && (
+            <CandidateInterviewsView
+              interviews={candidateInterviews}
+              timeZone={candidateTimeZone}
+              onTimeZoneChanged={(newTz) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  user: { ...prev.user, preferredTimeZone: newTz },
+                }))
+              }
+              onInterviewUpdated={(updatedInv, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  interviewInvites: (prev.interviewInvites || []).map((inv) =>
+                    inv.interviewId === updatedInv.interviewId ? updatedInv : inv
+                  ),
+                  applicationEvents: [event, ...(prev.applicationEvents || [])],
+                }))
+              }
+              onOpenApplication={openApplicationDetails}
+              onOpenCoach={openCoachWithRole}
+            />
+          )}
+
+          {activeTab === 'notifications' && (
+            <NotificationCenterView
+              notifications={candidateNotifications}
+              timeZone={candidateTimeZone}
+              onNotificationRead={(notificationId) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  notifications: (prev.notifications || []).map((n) =>
+                    n.notificationId === notificationId ? { ...n, isRead: true } : n
+                  ),
+                }))
+              }
+              onAllMarkedRead={() =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  notifications: (prev.notifications || []).map((n) => ({
+                    ...n,
+                    isRead: true,
+                  })),
+                }))
+              }
+              onOpenRoute={(route, relatedAppId, relatedJobId) => {
+                if (relatedAppId && route === 'applications') {
+                  openApplicationDetails(relatedAppId);
+                  return;
+                }
+                if (relatedJobId && route === 'jobs') {
+                  openJobDetails(relatedJobId);
+                  return;
+                }
+                navigateTab(route || 'dashboard');
+              }}
+            />
+          )}
+
           {activeTab === 'career-studio' && (
             <CareerStudio
               resumes={workspace.resumes || []}
@@ -261,10 +550,11 @@ export default function App() {
               }
             />
           )}
+
           {activeTab === 'ats-analyzer' && (
             <AtsAnalyzer
               resumes={workspace.resumes || []}
-              jobs={workspace.jobs || []}
+              jobs={candidateJobs}
               reports={workspace.atsReports || []}
               onReportCreated={(rep) =>
                 updateWorkspace((prev) => ({
@@ -274,9 +564,11 @@ export default function App() {
               }
             />
           )}
+
           {activeTab === 'interview-coach' && (
             <InterviewCoach
               sessions={workspace.interviewSessions || []}
+              initialJobTitle={coachJobTitle}
               onSessionUpdated={(sess) =>
                 updateWorkspace((prev) => {
                   const list = prev.interviewSessions || [];
@@ -291,27 +583,7 @@ export default function App() {
               }
             />
           )}
-          {activeTab === 'jobs' && (
-            <CandidateJobs
-              jobs={workspace.jobs || []}
-              resumes={workspace.resumes || []}
-              applications={workspace.applications || []}
-              onApplicationAdded={(app) =>
-                updateWorkspace((prev) => ({
-                  ...prev,
-                  applications: [app, ...(prev.applications || [])],
-                }))
-              }
-              onApplicationUpdated={(app) =>
-                updateWorkspace((prev) => ({
-                  ...prev,
-                  applications: (prev.applications || []).map((a) =>
-                    a.id === app.id ? app : a
-                  ),
-                }))
-              }
-            />
-          )}
+
           {(activeTab === 'offer-passport' || activeTab === 'integrity-detector') && (
             <OfferPassportWallet
               focusSection={activeTab === 'integrity-detector' ? 'integrity' : 'consent'}
@@ -355,6 +627,7 @@ export default function App() {
               }
             />
           )}
+
           {activeTab === 'ecosystem-transparency' && (
             <EcosystemTransparencyHub
               recruitmentTrends={workspace.recruitmentTrends}
@@ -364,6 +637,7 @@ export default function App() {
               auditEvents={workspace.auditEvents || []}
             />
           )}
+
           {activeTab === 'fraud-blacklist' && (
             <FraudAndBlacklistHub
               fraudReports={workspace.fraudReports || []}
@@ -392,7 +666,7 @@ export default function App() {
               integrityCases={workspace.integrityCases || []}
               proofRequests={workspace.proofRequests || []}
               recruitmentTrends={workspace.recruitmentTrends}
-              onNavigate={setActiveTab}
+              onNavigate={navigateTab}
             />
           )}
           {activeTab === 'pipeline' && (
@@ -400,18 +674,74 @@ export default function App() {
               jobs={workspace.jobs || []}
               applications={workspace.applications || []}
               interviewSessions={workspace.interviewSessions || []}
+              interviewInvites={workspace.interviewInvites || []}
+              applicationMessages={workspace.applicationMessages || []}
               onJobCreated={(job) =>
                 updateWorkspace((prev) => ({
                   ...prev,
-                  jobs: [job, ...(prev.jobs || [])],
+                  jobs: [
+                    {
+                      ...job,
+                      organizationVerified: prev.organization?.status === 'verified',
+                      isExpired: false,
+                      isOpenForApplications:
+                        job.status === 'published' && prev.organization?.status === 'verified',
+                    },
+                    ...(prev.jobs || []),
+                  ],
                 }))
               }
-              onApplicationUpdated={(app) =>
+              onJobUpdated={(job) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  jobs: (prev.jobs || []).map((j) =>
+                    j.id === job.id ? { ...j, ...job } : j
+                  ),
+                }))
+              }
+              onApplicationUpdated={(app, event, priv) =>
                 updateWorkspace((prev) => ({
                   ...prev,
                   applications: (prev.applications || []).map((a) =>
                     a.id === app.id ? app : a
                   ),
+                  applicationEvents: event
+                    ? [event, ...(prev.applicationEvents || [])]
+                    : prev.applicationEvents,
+                  applicationPrivate: priv
+                    ? [
+                        priv,
+                        ...(prev.applicationPrivate || []).filter(
+                          (p) => p.applicationId !== priv.applicationId
+                        ),
+                      ]
+                    : prev.applicationPrivate,
+                }))
+              }
+              onInterviewCreated={(inv, updatedApp, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  interviewInvites: [inv, ...(prev.interviewInvites || [])],
+                  applications: (prev.applications || []).map((a) =>
+                    a.id === updatedApp.id ? updatedApp : a
+                  ),
+                  applicationEvents: [event, ...(prev.applicationEvents || [])],
+                }))
+              }
+              onInterviewUpdated={(inv, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  interviewInvites: (prev.interviewInvites || []).map((i) =>
+                    i.interviewId === inv.interviewId ? inv : i
+                  ),
+                  applicationEvents: [event, ...(prev.applicationEvents || [])],
+                }))
+              }
+              onMessageSent={(msg, event) =>
+                updateWorkspace((prev) => ({
+                  ...prev,
+                  applicationMessages: [...(prev.applicationMessages || []), msg],
+                  applicationEvents: [event, ...(prev.applicationEvents || [])],
                 }))
               }
             />
@@ -523,7 +853,7 @@ export default function App() {
               verificationEventsCount={workspace.verificationEventsCount || 0}
               ledgerBlocks={workspace.ledgerBlocks || []}
               ledgerVerification={workspace.ledgerVerification}
-              onNavigate={setActiveTab}
+              onNavigate={navigateTab}
               onIssuerAdded={(auth) =>
                 updateWorkspace((prev) => ({
                   ...prev,
@@ -620,7 +950,7 @@ export default function App() {
               ledgerVerification={workspace.ledgerVerification}
               recruitmentTrends={workspace.recruitmentTrends}
               transparencyMetrics={workspace.transparencyMetrics}
-              onNavigate={setActiveTab}
+              onNavigate={navigateTab}
               onOrganizationUpdated={(org) =>
                 updateWorkspace((prev) => ({
                   ...prev,

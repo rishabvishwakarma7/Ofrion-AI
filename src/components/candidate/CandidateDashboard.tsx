@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
+  Bookmark,
   Briefcase,
+  Calendar,
   CheckCircle2,
+  Compass,
+  ExternalLink,
   FileCheck2,
   FileText,
   KeyRound,
@@ -15,13 +19,29 @@ import {
   type AttentionItem,
   type TimelineItem,
 } from '../DashboardWidgets';
+import {
+  computeCandidateApplicationMetrics,
+  filterAndSortJobs,
+  formatUtcInTimeZone,
+  getNormalizedStatus,
+} from '../../lib/jobManager';
+import {
+  ApplicationStatusBadge,
+  CompanyBadge,
+  InterviewStatusBadge,
+} from '../jobs/JobManagerPrimitives';
 import type {
+  ApplicationEvent,
+  AppNotification,
   AtsAnalysisReport,
   EmploymentOffer,
+  InterviewInvite,
   InterviewSession,
   JobApplication,
   OfferProofRequest,
+  PublicJobProjection,
   ResumeVersion,
+  SavedJobRecord,
   SignedOfferCredential,
   UserAccount,
 } from '../../types/offertrust';
@@ -32,10 +52,18 @@ interface CandidateDashboardProps {
   atsReports: AtsAnalysisReport[];
   interviewSessions: InterviewSession[];
   applications: JobApplication[];
+  jobs: PublicJobProjection[];
+  savedJobs?: SavedJobRecord[];
+  interviewInvites?: InterviewInvite[];
+  applicationEvents?: ApplicationEvent[];
+  notifications?: AppNotification[];
   offers: EmploymentOffer[];
   credentials: SignedOfferCredential[];
   proofRequests: OfferProofRequest[];
   onNavigate: (tab: string) => void;
+  onViewJob: (jobId: string) => void;
+  onViewApplication: (applicationId: string) => void;
+  onOpenCoach: (jobTitle: string) => void;
 }
 
 export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
@@ -44,11 +72,20 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
   atsReports,
   interviewSessions,
   applications,
+  jobs,
+  savedJobs = [],
+  interviewInvites = [],
+  applicationEvents = [],
+  notifications = [],
   offers,
   credentials,
   proofRequests,
   onNavigate,
+  onViewJob,
+  onViewApplication,
+  onOpenCoach,
 }) => {
+  const timeZone = user.preferredTimeZone || 'Asia/Kolkata';
   const pendingProofs = proofRequests.filter((r) => r.status === 'pending');
   const verifiedOffers = offers.filter(
     (o) => o.integrityStatus === 'Issuer-confirmed' || o.integrityStatus === 'Record-matched'
@@ -71,7 +108,52 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         )
       : atsReports[0]?.compatibilityScore ?? 82;
 
+  const appMetrics = useMemo(
+    () => computeCandidateApplicationMetrics(applications),
+    [applications]
+  );
+
+  const upcomingInterviews = useMemo(
+    () =>
+      [...interviewInvites]
+        .filter((i) => !['cancelled', 'completed'].includes(i.interviewStatus))
+        .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)),
+    [interviewInvites]
+  );
+
+  const recommendedJobs = useMemo(() => {
+    const candidateSkills = resumes.flatMap((r) => r.data.skills);
+    const appliedJobIds = new Set(
+      applications
+        .filter((a) => getNormalizedStatus(a) !== 'withdrawn')
+        .map((a) => a.jobId)
+    );
+    const ranked = filterAndSortJobs(
+      jobs,
+      { includeClosed: false },
+      'relevant',
+      candidateSkills
+    );
+    const notApplied = ranked.filter((j) => !appliedJobIds.has(j.id));
+    return (notApplied.length > 0 ? notApplied : ranked).slice(0, 3);
+  }, [jobs, resumes, applications]);
+
+  const unreadNotifs = notifications.filter((n) => !n.isRead).length;
+  const awaitingInvites = interviewInvites.filter(
+    (i) => i.interviewStatus === 'invited' || i.interviewStatus === 'awaiting_response'
+  ).length;
+
   const attentionItems: AttentionItem[] = [];
+  if (awaitingInvites > 0) {
+    attentionItems.push({
+      id: 'att-intv',
+      title: `${awaitingInvites} interview invitation(s) awaiting response`,
+      detail: `${upcomingInterviews[0]?.organizationName} · ${upcomingInterviews[0]?.jobTitle}`,
+      actionLabel: 'Respond now',
+      tab: 'interviews',
+      urgency: 'high',
+    });
+  }
   if (pendingProofs.length > 0) {
     attentionItems.push({
       id: 'att-proof',
@@ -93,36 +175,28 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     });
   }
   attentionItems.push({
-    id: 'att-ats',
-    title: `${resumes.length} resume version(s) ready for job tailoring`,
-    detail: `Active draft: ${activeResume?.label || 'Primary Resume'} · Check target role keyword fit`,
-    actionLabel: 'Run ATS check',
-    tab: 'ats-analyzer',
+    id: 'att-jobs',
+    title: `${recommendedJobs.length} skill-matched role(s) open · ${savedJobs.length} saved`,
+    detail: `Browse verified employers and run private Job Fit checks before applying`,
+    actionLabel: 'Find jobs',
+    tab: 'jobs',
     urgency: 'medium',
-  });
-  attentionItems.push({
-    id: 'att-coach',
-    title: `${interviewSessions.length} AI Interview Coach session(s) completed`,
-    detail: 'Practice technical & behavioral rounds with voice input and 6-axis unbiased rubric',
-    actionLabel: 'Start practice',
-    tab: 'interview-coach',
-    urgency: 'normal',
   });
 
   const timelineItems: TimelineItem[] = [
-    ...offers.slice(0, 2).map((o) => ({
+    ...applicationEvents.slice(0, 3).map((ev) => ({
+      id: ev.eventId,
+      badgeTop: formatUtcInTimeZone(ev.createdAt, timeZone).dateLabel.split(' ')[0] || 'UPD',
+      badgeBottom: formatUtcInTimeZone(ev.createdAt, timeZone).dateLabel.split(' ')[1] || 'LOG',
+      title: ev.candidateVisibleMessage,
+      meta: `${ev.actorName} · App ${ev.applicationId}`,
+    })),
+    ...offers.slice(0, 1).map((o) => ({
       id: o.id,
       badgeTop: 'v' + o.currentVersion,
       badgeBottom: 'OFF',
       title: `${o.jobTitle} · ${o.organizationName}`,
       meta: `${o.offerCode} · ${o.integrityStatus}`,
-    })),
-    ...applications.slice(0, 3).map((a) => ({
-      id: a.id,
-      badgeTop: 'ATS',
-      badgeBottom: `${a.atsMatchScore}%`,
-      title: `${a.jobTitle} (${a.stage})`,
-      meta: `${a.organizationName} · ${a.resumeLabel}`,
     })),
   ].slice(0, 4);
 
@@ -130,24 +204,24 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
     <div className="space-y-6">
       <RoleHeroBanner
         firstName={user.name.split(' ')[0]}
-        subtitle={`Candidate Portal · ${user.title} · ECDSA P-256 Offer Passport`}
-        commandPlaceholder="Jump to 'career studio', 'ats', 'coach', 'jobs', or 'passport'..."
+        subtitle={`Candidate Portal · ${user.title} · Job Manager & Verified Offer Passport`}
+        commandPlaceholder="Jump to 'jobs', 'applications', 'saved', 'interviews', or 'passport'..."
         quickChips={[
-          { label: 'Edit Resume', tab: 'career-studio' },
-          { label: 'ATS Analyzer', tab: 'ats-analyzer' },
-          { label: 'Interview Coach', tab: 'interview-coach' },
-          { label: 'Offer Passport', tab: 'offer-passport' },
+          { label: 'Find Jobs', tab: 'jobs' },
+          { label: 'My Applications', tab: 'applications' },
+          { label: 'Interviews', tab: 'interviews' },
+          { label: 'Career Studio', tab: 'career-studio' },
         ]}
         tiles={[
-          { label: 'Resumes', tab: 'career-studio', icon: FileText },
-          { label: 'ATS Check', tab: 'ats-analyzer', icon: Target },
-          { label: 'Coach', tab: 'interview-coach', icon: MessageSquareCode },
+          { label: 'Find Jobs', tab: 'jobs', icon: Compass },
+          { label: 'Applications', tab: 'applications', icon: Briefcase },
+          { label: 'Interviews', tab: 'interviews', icon: Calendar },
           { label: 'Passport', tab: 'offer-passport', icon: KeyRound },
         ]}
         onNavigate={onNavigate}
       />
 
-      {/* 4 KPI Cards with BrainBloom-style inline SVG micro-visuals */}
+      {/* Primary Career & Verification KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiSparkCard
           label="Profile & Resume Readiness"
@@ -159,8 +233,8 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         />
         <KpiSparkCard
           label="Active Applications"
-          value={String(applications.filter((a) => a.stage !== 'Withdrawn').length)}
-          sublabel={`${interviewSessions.length} interview session(s) logged`}
+          value={String(applications.filter((a) => getNormalizedStatus(a) !== 'withdrawn').length)}
+          sublabel={`${upcomingInterviews.length} upcoming interview(s)`}
           icon={Briefcase}
           chartType="dots"
           accent="slate"
@@ -176,7 +250,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         <KpiSparkCard
           label="Verified Offers"
           value={`${verifiedOffers.length} / ${offers.length}`}
-          sublabel={`${credentials.filter((c) => c.status === 'Active').length} active OfferProof credential`}
+          sublabel={`${credentials.filter((c) => c.status === 'Active').length} active OfferProof · ${unreadNotifs} unread`}
           icon={CheckCircle2}
           chartType="progress"
           accent="emerald"
@@ -184,25 +258,234 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
         />
       </div>
 
+      {/* Section 5: 6 Application Pipeline Summary Metrics */}
+      <section aria-label="Application pipeline summary" className="glass-panel rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900">Application Pipeline Snapshot</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('applications')}
+              className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
+            >
+              Open My Applications →
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: 'Total', value: appMetrics.total },
+            { label: 'Under Review', value: appMetrics.underReview },
+            { label: 'Shortlisted', value: appMetrics.shortlisted },
+            { label: 'Interviews', value: appMetrics.interviewsScheduled },
+            { label: 'Selected', value: appMetrics.selected },
+            { label: 'Not Selected', value: appMetrics.notSelected },
+          ].map((m) => (
+            <div
+              key={m.label}
+              className="rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-3"
+            >
+              <p className="text-[11px] font-medium text-slate-500">{m.label}</p>
+              <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">{m.value}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 5: Recent Applications + Upcoming Interviews */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">Recent Applications</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('applications')}
+              className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
+            >
+              View All ({applications.length})
+            </button>
+          </div>
+
+          {applications.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No submitted applications yet. Explore verified openings to apply with a frozen
+              resume snapshot.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {applications.slice(0, 4).map((app) => (
+                <div
+                  key={app.id}
+                  className="rounded-xl border border-slate-200/80 bg-white/85 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <CompanyBadge
+                      name={app.organizationName}
+                      verified={true}
+                      subtitle={`${app.jobTitle} · ID ${app.id}`}
+                    />
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      Applied {formatUtcInTimeZone(app.submittedAt || app.createdAt, timeZone).dateLabel}{' '}
+                      · Snapshot: {app.resumeLabel}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <ApplicationStatusBadge status={getNormalizedStatus(app)} />
+                    <button
+                      type="button"
+                      onClick={() => onViewApplication(app.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                    >
+                      Details
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">Upcoming Interviews</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('interviews')}
+              className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
+            >
+              Manage ({interviewInvites.length})
+            </button>
+          </div>
+
+          {upcomingInterviews.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No upcoming interviews scheduled. Use AI Interview Coach anytime to practice target
+              roles.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {upcomingInterviews.slice(0, 3).map((inv) => {
+                const when = formatUtcInTimeZone(inv.scheduledAt, timeZone);
+                return (
+                  <div
+                    key={inv.interviewId}
+                    className="rounded-xl border border-slate-200/80 bg-white/85 p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 truncate">{inv.jobTitle}</span>
+                      <InterviewStatusBadge status={inv.interviewStatus} />
+                    </div>
+                    <p className="text-slate-600 tabular-nums">
+                      {inv.organizationName} · {when.fullLabel}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('interviews')}
+                        className="rounded-lg bg-[#1e3a6e] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#162d57] cursor-pointer"
+                      >
+                        Respond / Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCoach(inv.jobTitle)}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+                      >
+                        Prepare with Coach
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Section 5: Skill-Matched Recommended Jobs */}
+      <section className="glass-panel rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Recommended Opportunities</h2>
+            <p className="text-[11px] text-slate-500">
+              Matched purely on your Career Studio skills and role preferences (never personal
+              attributes).
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('saved-jobs')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              Saved ({savedJobs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('jobs')}
+              className="text-xs font-semibold text-[#1e3a6e] hover:underline cursor-pointer"
+            >
+              Explore All Jobs →
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {recommendedJobs.map((job) => (
+            <div
+              key={job.id}
+              className="rounded-xl border border-slate-200/80 bg-white/85 p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <CompanyBadge
+                  name={job.organizationName}
+                  verified={job.organizationVerified}
+                  subtitle={`${job.location} · ${job.workplaceType || 'Hybrid'}`}
+                />
+                <p className="text-sm font-bold text-slate-900 leading-snug">{job.title}</p>
+                <p className="text-xs text-slate-600 tabular-nums">
+                  {job.salaryDisclosureStatus === 'undisclosed'
+                    ? 'Compensation Not Disclosed'
+                    : job.compensationRangeLabel}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Skills: {job.requiredSkills.slice(0, 4).join(' · ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onViewJob(job.id)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1e3a6e] hover:bg-slate-50 cursor-pointer"
+              >
+                View Opportunity
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <RoleActionAndTimeline
         attentionCountLabel={`${attentionItems.length} items`}
         attentionItems={attentionItems}
-        timelineTitle="Applications & Offer Passport"
-        timelineLinkLabel="All jobs"
-        timelineLinkTab="jobs"
+        timelineTitle="Recent Application & Verification Activity"
+        timelineLinkLabel="Notifications"
+        timelineLinkTab="notifications"
         timelineItems={timelineItems}
         quickActions={[
+          {
+            label: 'Find Jobs',
+            sublabel: 'Search verified roles',
+            tab: 'jobs',
+            icon: Compass,
+          },
           {
             label: 'Career Studio',
             sublabel: 'Edit ATS resume & PDF',
             tab: 'career-studio',
             icon: FileText,
-          },
-          {
-            label: 'Run ATS Check',
-            sublabel: '100-pt keyword rubric',
-            tab: 'ats-analyzer',
-            icon: Target,
           },
           {
             label: 'Interview Coach',
