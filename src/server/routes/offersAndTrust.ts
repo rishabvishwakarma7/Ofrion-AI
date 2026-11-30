@@ -7,17 +7,17 @@ import {
   sha256Hex,
   signCanonicalPayload,
   verifyOfferPresentation,
-} from '../../lib/cryptoTrust';
+} from '../../lib/cryptoTrust.ts';
 import {
   parseStructuredOfferText,
   runOfferIntegrityComparison,
-} from '../../lib/offerIntegrity';
+} from '../../lib/offerIntegrity.ts';
 import {
   canTransitionOfferLifecycle,
   isValidEnumValue,
   OFFER_INTEGRITY_STATUSES,
   validateOfferUploadPayload,
-} from '../../lib/offerTrustValidation';
+} from '../../lib/offerTrustValidation.ts';
 import type { SlidingWindowRateLimiter } from '../../lib/rateLimiter';
 import {
   applyRateLimit,
@@ -28,10 +28,10 @@ import {
   requireAuth,
   requireRole,
   verifyHrOrgAccess,
-} from '../context';
-import { extractOfferFieldsWithGemini } from '../geminiService';
-import { buildCanonicalOfferText } from '../seedData';
-import { getDb, getVault, persistAll } from '../store';
+} from '../context.ts';
+import { extractOfferFieldsWithGemini } from '../geminiService.ts';
+import { buildCanonicalOfferText } from '../seedData.ts';
+import { getDb, getVault, persistAll } from '../store.ts';
 import type {
   ClaimKey,
   EmploymentOffer,
@@ -45,7 +45,12 @@ export function registerOffersAndTrustRoutes(
 ): void {
   const { sensitiveActionLimiter } = deps;
 
-  app.post('/api/offers/issue', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+  app.post(
+    '/api/offers/issue',
+    requireAuth,
+    requireRole(['hr', 'company_admin']),
+    applyRateLimit(sensitiveActionLimiter, 'offer_issue'),
+    (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
     const vault = getVault();
@@ -219,7 +224,12 @@ export function registerOffersAndTrustRoutes(
     res.status(201).json({ offer: newOffer, credential });
   });
 
-  app.post('/api/offers/:id/amend', requireAuth, requireRole(['hr', 'company_admin']), (req: AuthedRequest, res) => {
+  app.post(
+    '/api/offers/:id/amend',
+    requireAuth,
+    requireRole(['hr', 'company_admin']),
+    applyRateLimit(sensitiveActionLimiter, 'offer_amend'),
+    (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
     const vault = getVault();
@@ -522,13 +532,11 @@ export function registerOffersAndTrustRoutes(
             pdfBase64: pdfBase64?.trim(),
             mimeType: uploadCheck.resolvedMimeType,
           });
-        } catch (err) {
+        } catch {
           if (pdfBase64 && !textContent?.trim()) {
             res.status(502).json({
               error:
-                err instanceof Error
-                  ? `Gemini document extraction unavailable: ${err.message}`
-                  : 'Gemini document extraction unavailable.',
+                'Gemini document extraction is temporarily unavailable. Paste the offer text or retry shortly.',
             });
             return;
           }
@@ -658,7 +666,12 @@ export function registerOffersAndTrustRoutes(
     res.status(201).json(requestRecord);
   });
 
-  app.post('/api/offerproof/present', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
+  app.post(
+    '/api/offerproof/present',
+    requireAuth,
+    requireRole(['candidate']),
+    applyRateLimit(sensitiveActionLimiter, 'offerproof_present'),
+    (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
     const vault = getVault();
@@ -745,7 +758,12 @@ export function registerOffersAndTrustRoutes(
     res.json(pres);
   });
 
-  app.post('/api/offerproof/verify/:presentationId', requireAuth, requireRole(['hr']), (req: AuthedRequest, res) => {
+  app.post(
+    '/api/offerproof/verify/:presentationId',
+    requireAuth,
+    requireRole(['hr']),
+    applyRateLimit(sensitiveActionLimiter, 'offerproof_verify'),
+    (req: AuthedRequest, res) => {
     const user = req.authUser!;
     const db = getDb();
     const pres = db.proofPresentations.find(

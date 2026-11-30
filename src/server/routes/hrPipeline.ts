@@ -3,7 +3,7 @@ import {
   computeOverallFeedbackScore,
   sanitizeProcessFeedbackForHr,
   validateHrFeedbackInput,
-} from '../../lib/hrFeedback';
+} from '../../lib/hrFeedback.ts';
 import {
   APPLICATION_STATUS_LABELS,
   canTransitionApplicationStatus,
@@ -11,7 +11,7 @@ import {
   getNormalizedStatus,
   toApplicationStage,
   toApplicationStatus,
-} from '../../lib/jobManager';
+} from '../../lib/jobManager.ts';
 import {
   appendApplicationEvent,
   type AuthedRequest,
@@ -21,8 +21,8 @@ import {
   requireAuth,
   requireRole,
   verifyHrOrgAccess,
-} from '../context';
-import { getDb, persistAll } from '../store';
+} from '../context.ts';
+import { getDb, persistAll } from '../store.ts';
 import type {
   ApplicationEvent,
   ApplicationMessage,

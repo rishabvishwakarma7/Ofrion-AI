@@ -4,8 +4,8 @@ import {
   issueSelectiveDisclosureCredential,
   sha256Hex,
   signCanonicalPayload,
-} from '../lib/cryptoTrust';
-import { buildCanonicalResumeText } from '../lib/jobManager';
+} from '../lib/cryptoTrust.ts';
+import { buildCanonicalResumeText } from '../lib/jobManager.ts';
 import type {
   ApplicationEvent,
   ApplicationMessage,

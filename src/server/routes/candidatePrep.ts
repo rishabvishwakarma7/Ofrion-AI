@@ -1,20 +1,22 @@
 import type { Express } from 'express';
-import { runDeterministicAtsAnalysis } from '../../lib/atsEngine';
-import { getNormalizedStatus, sanitizeExternalUrl } from '../../lib/jobManager';
+import { runDeterministicAtsAnalysis } from '../../lib/atsEngine.ts';
+import { getNormalizedStatus, sanitizeExternalUrl } from '../../lib/jobManager.ts';
+import type { SlidingWindowRateLimiter } from '../../lib/rateLimiter.ts';
 import {
+  applyRateLimit,
   type AuthedRequest,
   ensureCandidateProfileForUser,
   requireAuth,
   requireRole,
   verifyHrOrgAccess,
-} from '../context';
+} from '../context.ts';
 import {
   enhanceResumeBulletWithGemini,
   evaluateInterviewAnswerWithGemini,
   generateInterviewQuestionWithGemini,
   generateResumeAtsNarrativeWithGemini,
-} from '../geminiService';
-import { getDb, persistAll } from '../store';
+} from '../geminiService.ts';
+import { getDb, persistAll } from '../store.ts';
 import type {
   CandidateProfile,
   InterviewEvaluationTurn,
@@ -23,7 +25,13 @@ import type {
   WorkplaceType,
 } from '../../types/offertrust';
 
-export function registerCandidatePrepRoutes(app: Express): void {
+export function registerCandidatePrepRoutes(
+  app: Express,
+  deps?: { sensitiveActionLimiter?: SlidingWindowRateLimiter }
+): void {
+  const aiRateGuard = deps?.sensitiveActionLimiter
+    ? [applyRateLimit(deps.sensitiveActionLimiter, 'ai_prep')]
+    : [];
   app.get('/api/candidate/profile', requireAuth, requireRole(['candidate']), (req: AuthedRequest, res) => {
     const db = getDb();
     const profile = ensureCandidateProfileForUser(db, req.authUser!);
@@ -220,31 +228,42 @@ export function registerCandidatePrepRoutes(app: Express): void {
     res.status(201).json(created);
   });
 
-  app.post('/api/ai/resume-assist', requireAuth, requireRole(['candidate']), async (req, res) => {
-    const { bullet, role, targetJd } = req.body as {
-      bullet?: string;
-      role?: string;
-      targetJd?: string;
-    };
-    if (!bullet?.trim()) {
-      res.status(400).json({ error: 'Please provide a bullet point to enhance.' });
-      return;
+  app.post(
+    '/api/ai/resume-assist',
+    requireAuth,
+    requireRole(['candidate']),
+    ...aiRateGuard,
+    async (req, res) => {
+      const { bullet, role, targetJd } = req.body as {
+        bullet?: string;
+        role?: string;
+        targetJd?: string;
+      };
+      if (!bullet?.trim()) {
+        res.status(400).json({ error: 'Please provide a bullet point to enhance.' });
+        return;
+      }
+      try {
+        const result = await enhanceResumeBulletWithGemini({
+          bullet: bullet.trim(),
+          role: role?.trim() || 'Software Engineer',
+          targetJd,
+        });
+        res.json(result);
+      } catch {
+        res.status(502).json({
+          error: 'Gemini AI resume assistant is temporarily unavailable. Please retry shortly.',
+        });
+      }
     }
-    try {
-      const result = await enhanceResumeBulletWithGemini({
-        bullet: bullet.trim(),
-        role: role?.trim() || 'Software Engineer',
-        targetJd,
-      });
-      res.json(result);
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Gemini AI resume assistant unavailable.',
-      });
-    }
-  });
+  );
 
-  app.post('/api/ats/analyze', requireAuth, requireRole(['candidate']), async (req: AuthedRequest, res) => {
+  app.post(
+    '/api/ats/analyze',
+    requireAuth,
+    requireRole(['candidate']),
+    ...aiRateGuard,
+    async (req: AuthedRequest, res) => {
     const { resumeVersionId, targetJobTitle, jobDescription, jobId, includeAiNarrative } =
       req.body as {
         resumeVersionId?: string;
@@ -290,8 +309,9 @@ export function registerCandidatePrepRoutes(app: Express): void {
           matchedKeywords: report.matchedKeywords,
           missingRequiredSkills: report.missingRequiredSkills,
         });
-      } catch (err) {
-        report.aiInsights = `Gemini narrative unavailable (${err instanceof Error ? err.message : 'API error'}); showing transparent deterministic breakdown above.`;
+      } catch {
+        report.aiInsights =
+          'Gemini narrative is temporarily unavailable; showing transparent deterministic breakdown above.';
       }
     }
 
@@ -300,7 +320,7 @@ export function registerCandidatePrepRoutes(app: Express): void {
     res.json(report);
   });
 
-  app.post('/api/interviews/start', requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/interviews/start', requireAuth, ...aiRateGuard, async (req: AuthedRequest, res) => {
     const { jobTitle, interviewType, difficulty, mode, jobId, recordingConsentGiven, candidateId } =
       req.body as {
         jobTitle?: string;
@@ -351,12 +371,9 @@ export function registerCandidatePrepRoutes(app: Express): void {
         previousQuestions: [],
         resumeSummary: resume?.data.summary,
       });
-    } catch (err) {
+    } catch {
       res.status(502).json({
-        error:
-          err instanceof Error
-            ? `Failed to generate interview question via Gemini: ${err.message}`
-            : 'Gemini API unavailable.',
+        error: 'Gemini interview question generator is temporarily unavailable. Please retry shortly.',
       });
       return;
     }
@@ -380,7 +397,11 @@ export function registerCandidatePrepRoutes(app: Express): void {
     res.status(201).json({ session, nextQuestion: questionPayload });
   });
 
-  app.post('/api/interviews/:id/answer', requireAuth, async (req: AuthedRequest, res) => {
+  app.post(
+    '/api/interviews/:id/answer',
+    requireAuth,
+    ...aiRateGuard,
+    async (req: AuthedRequest, res) => {
     const db = getDb();
     const user = req.authUser!;
     const session = db.interviewSessions.find((s) => s.id === req.params.id);
@@ -447,9 +468,9 @@ export function registerCandidatePrepRoutes(app: Express): void {
       }
       persistAll();
       res.json({ session, evaluation, nextQuestion });
-    } catch (err) {
+    } catch {
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'Gemini interview evaluation failed.',
+        error: 'Gemini interview evaluation is temporarily unavailable. Please retry shortly.',
       });
     }
   });

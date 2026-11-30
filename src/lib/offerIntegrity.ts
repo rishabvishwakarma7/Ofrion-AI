@@ -5,8 +5,8 @@ import type {
   OfferIntegrityExtractedFields,
   OfferIntegrityStatus,
 } from '../types/offertrust';
-import { sha256Hex } from './cryptoTrust';
-import { isOfferExpired } from './offerTrustValidation';
+import { sha256Hex } from './cryptoTrust.ts';
+import { isOfferExpired } from './offerTrustValidation.ts';
 
 export function parseStructuredOfferText(
   rawText: string,
@@ -70,19 +70,19 @@ export function parseStructuredOfferText(
   ]);
 
   const totalCtcInr = extractInr([
-    /(?:Total\s*CTC|Annual\s*CTC|CTC)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?(?:\s*LPA)?)/i,
+    /(?:Total\s*CTC|Annual\s*CTC|CTC)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)(?:\s*LPA)?/i,
   ]);
 
   const fixedSalaryInr = extractInr([
-    /(?:Fixed\s*(?:Salary|Pay|Component)|Base\s*Salary)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?(?:\s*LPA)?)/i,
+    /(?:Fixed\s*(?:Salary|Pay|Component)|Base\s*Salary)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)(?:\s*LPA)?/i,
   ]);
 
   const variableSalaryInr = extractInr([
-    /(?:Variable\s*(?:Salary|Pay|Bonus)?|Performance\s*Bonus)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?(?:\s*LPA)?)/i,
+    /(?:Variable\s*(?:Salary|Pay|Bonus)?|Performance\s*Bonus)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)(?:\s*LPA)?/i,
   ]);
 
   const joiningBonusInr = extractInr([
-    /(?:Joining\s*Bonus|Sign-on\s*Bonus)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?(?:\s*LPA)?)/i,
+    /(?:Joining\s*Bonus|Sign-on\s*Bonus)\s*[:\-]\s*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)(?:\s*LPA)?/i,
   ]);
 
   const benefits =

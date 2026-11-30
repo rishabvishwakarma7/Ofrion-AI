@@ -184,7 +184,7 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
         </p>
       )}
 
-      {activeTab === 'company-overview' && (
+      {activeTab === 'company-overview' ? (
         <RoleHeroBanner
           firstName={user?.name?.split(' ')[0] || organization?.authorizedRepName?.split(' ')[0] || 'Admin'}
           subtitle={`${organization?.name || 'Company Admin'} · ${organization?.registrationId || 'Verified Employer'}`}
@@ -202,6 +202,17 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
           ]}
           onNavigate={onNavigate}
         />
+      ) : (
+        <div className="glass-hero rounded-2xl px-6 py-4">
+          <h1 className="text-xl font-bold font-display text-slate-900">
+            {activeTab === 'issuers'
+              ? 'Authorized HR Offer Signatories & Keys'
+              : 'Corporate Offer Registry'}
+          </h1>
+          <p className="mt-1 text-xs text-slate-600">
+            {organization?.name || 'Company Admin'} · {organization?.registrationId || 'Verified Employer'}
+          </p>
+        </div>
       )}
 
       {/* Company KPIs */}
@@ -376,7 +387,7 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
                 ))}
               </div>
 
-              <p className="flex items-start gap-2 text-[11px] text-slate-500">
+              <p className="flex items-start gap-2 text-[11px] text-slate-600">
                 <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   Private signing keys remain isolated inside the server KMS vault and can never be

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { buildCanonicalResumeText, getNormalizedStatus } from '../lib/jobManager';
-import { createInitialSeed, type KeyVault, type OfferTrustDatabase } from './seedData';
+import { buildCanonicalResumeText, getNormalizedStatus } from '../lib/jobManager.ts';
+import { createInitialSeed, type KeyVault, type OfferTrustDatabase } from './seedData.ts';
 
 function sha256HexSync(input: string): string {
   return crypto.createHash('sha256').update(input, 'utf8').digest('hex');

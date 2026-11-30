@@ -3,13 +3,13 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   appendLedgerBlock,
   verifyLedgerChain,
-} from '../lib/cryptoTrust';
+} from '../lib/cryptoTrust.ts';
 import {
   buildPublicJobProjection,
   getNormalizedStatus,
-} from '../lib/jobManager';
-import { SlidingWindowRateLimiter } from '../lib/rateLimiter';
-import { getDb } from './store';
+} from '../lib/jobManager.ts';
+import { SlidingWindowRateLimiter } from '../lib/rateLimiter.ts';
+import { getDb } from './store.ts';
 import type {
   ApplicationEvent,
   AppNotification,

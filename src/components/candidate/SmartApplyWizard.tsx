@@ -185,9 +185,9 @@ export const SmartApplyWizard: React.FC<SmartApplyWizardProps> = ({
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h1 className="text-lg font-bold text-slate-900">
               Application Submitted Successfully
-            </h2>
+            </h1>
             <p className="mt-1 text-xs text-slate-600">
               Your application to <strong>{job.organizationName}</strong> for{' '}
               <strong>{job.title}</strong> is confirmed with an immutable resume snapshot.
@@ -277,6 +277,9 @@ export const SmartApplyWizard: React.FC<SmartApplyWizardProps> = ({
       </div>
 
       <div className="glass-panel rounded-2xl p-6 space-y-5">
+        <h1 className="text-lg font-bold font-display text-slate-900">
+          Smart Apply — {job.title}
+        </h1>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <CompanyBadge
             name={job.organizationName}

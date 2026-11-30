@@ -105,7 +105,7 @@ Every portal highlights four foundational governance pillars:
 - **Backend:** Node.js + Express (`server.ts`) running Vite middleware in development (`tsx server.ts`) and serving compiled static assets (`dist/`) in production.
 - **AI Integration:** `@google/genai` (`gemini-4-hydrogen`) executed exclusively on the server (`src/server/geminiService.ts`) with strict JSON schemas and untrusted-input framing.
 - **Cryptography & Security:** Native Node.js `node:crypto` (ECDSA P-256 signatures, SHA-256 hashing & ledger chaining, salted `scrypt` password hashing, HMAC-signed bearer session tokens).
-- **Persistence:** Atomic JSON file persistence in `.data/offertrust-db.json` (domain database) and `.data/kms-vault.json` (server-isolated signing/holder private keys and salted password hashes), auto-migrating missing collections via `src/server/store.ts`.
+- **Persistence & Deployment:** Runs on an auto-seeded in-memory domain store (`src/server/store.ts`) paired with an isolated server-side key/password vault (`KeyVault`), ensuring zero-filesystem compatibility on both Cloud Run (`node server.ts`) and serverless deployments (`api/index.ts`).
 
 ---
 
@@ -189,7 +189,7 @@ Every portal highlights four foundational governance pillars:
   - `sanitizeHrFeedbackForCandidate` omits unshared evaluations (`sharedWithCandidate: false`) and always strips `internalCalibrationNotes`.
   - `sanitizeProcessFeedbackForHr` replaces `candidateName` with `'Anonymous Candidate'` and omits `candidateId` whenever `isAnonymous: true`.
   - `sanitizeExternalUrl` rejects unsafe URI schemes (`javascript:`, `data:`) on candidate profile links.
-- **Server-Isolated Key Vault:** Issuer ECDSA private keys and candidate holder keys remain exclusively inside `.data/kms-vault.json` on the server and are never serialized to client responses.
+- **Server-Isolated Key Vault:** Issuer ECDSA private keys and candidate holder keys remain exclusively inside the server-side `KeyVault` (`src/server/store.ts`) and are never serialized to client responses.
 
 ---
 
@@ -246,7 +246,7 @@ Every portal highlights four foundational governance pillars:
 
 ## Seeded Demo Personas
 
-On first startup, OFRION seeds realistic test entities (and persists updates locally under `.data/`):
+On first startup, OFRION seeds realistic test entities cleanly in memory:
 
 | Persona | Email | Portal Role | Organization |
 | :--- | :--- | :--- | :--- |
@@ -262,12 +262,18 @@ You can launch any persona directly from the demo workspace switcher or register
 
 ## Automated Testing & Verification
 
-OFRION decouples core domain engines into pure TypeScript modules tested with Node's native test runner (`node:test`) alongside HTTP integration tests covering authentication, RBAC, organization isolation, snapshot immutability, and feedback privacy boundaries.
+OFRION decouples core domain engines into pure TypeScript modules tested with both Node's native test runner (`node:test` via `tsx`) and **Vitest**, alongside HTTP integration tests covering authentication, RBAC, organization isolation, snapshot immutability, security headers, rate limiting, and feedback privacy boundaries.
 
-Run the full unit and API integration suite:
+Run the full unit, Vitest, and API integration test suites:
 
 ```bash
-npx --yes tsx --test src/lib/*.test.ts src/server/jobManagerIntegration.test.ts
+npm test
+```
+
+Run Vitest coverage diagnostics:
+
+```bash
+npm run test:coverage
 ```
 
 Run static TypeScript verification and production bundling:

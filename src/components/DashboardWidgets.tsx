@@ -70,7 +70,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
 
           <form
             onSubmit={handleCommand}
-            className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 p-1.5 max-w-xl"
+            className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 p-1.5 max-w-xl focus-within:ring-2 focus-within:ring-[#1e3a6e]/40 focus-within:border-[#1e3a6e]"
           >
             <Search className="h-4 w-4 text-slate-500 ml-2 shrink-0" aria-hidden="true" />
             <label htmlFor="role-hero-command" className="sr-only">
@@ -181,7 +181,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = ({
   return (
     <div className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-3">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <p className="text-xs font-medium text-slate-600">{label}</p>
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${iconTone}`}
         >
@@ -192,7 +192,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = ({
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className={`text-2xl font-bold tracking-tight tabular-nums ${valueTone}`}>{value}</p>
-          <p className="mt-1 text-xs text-slate-500 truncate">{sublabel}</p>
+          <p className="mt-1 text-xs text-slate-600 truncate">{sublabel}</p>
         </div>
 
         {chartType === 'bars' && (
@@ -348,7 +348,7 @@ export const RoleActionAndTimeline: React.FC<{
             {timelineItems.map((item) => (
               <div key={item.id} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
                 <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-white/90 border border-slate-200/80 text-slate-800">
-                  <span className="text-[10px] font-semibold uppercase leading-none text-slate-500">
+                  <span className="text-[10px] font-semibold uppercase leading-none text-slate-600">
                     {item.badgeTop}
                   </span>
                   <span className="mt-0.5 text-xs font-bold leading-none tabular-nums">
@@ -357,7 +357,7 @@ export const RoleActionAndTimeline: React.FC<{
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-slate-900 truncate">{item.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500 truncate">{item.meta}</p>
+                  <p className="mt-0.5 text-xs text-slate-600 truncate">{item.meta}</p>
                 </div>
               </div>
             ))}
@@ -381,7 +381,7 @@ export const RoleActionAndTimeline: React.FC<{
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900 truncate">{qa.label}</p>
-                <p className="text-xs text-slate-500 truncate">{qa.sublabel}</p>
+                <p className="text-xs text-slate-600 truncate">{qa.sublabel}</p>
               </div>
             </button>
           );

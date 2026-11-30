@@ -1,6 +1,6 @@
 import type { Express } from 'express';
-import { generateEcdsaP256KeyPair } from '../../lib/cryptoTrust';
-import { isValidEnumValue } from '../../lib/offerTrustValidation';
+import { generateEcdsaP256KeyPair } from '../../lib/cryptoTrust.ts';
+import { isValidEnumValue } from '../../lib/offerTrustValidation.ts';
 import type { SlidingWindowRateLimiter } from '../../lib/rateLimiter';
 import {
   applyRateLimit,
@@ -9,8 +9,8 @@ import {
   recordAudit,
   requireAuth,
   requireRole,
-} from '../context';
-import { getDb, getVault, persistAll } from '../store';
+} from '../context.ts';
+import { getDb, getVault, persistAll } from '../store.ts';
 
 export function registerAdminAndGovernanceRoutes(
   app: Express,

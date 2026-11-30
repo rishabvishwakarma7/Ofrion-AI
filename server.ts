@@ -2,22 +2,24 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
-import { SlidingWindowRateLimiter } from './src/lib/rateLimiter';
-import { registerAdminAndGovernanceRoutes } from './src/server/routes/adminAndGovernance';
-import { registerAuthAndWorkspaceRoutes } from './src/server/routes/authAndWorkspace';
-import { registerCandidatePrepRoutes } from './src/server/routes/candidatePrep';
-import { registerHrPipelineRoutes } from './src/server/routes/hrPipeline';
-import { registerJobManagerCandidateRoutes } from './src/server/routes/jobManagerCandidate';
-import { registerOffersAndTrustRoutes } from './src/server/routes/offersAndTrust';
+import { SlidingWindowRateLimiter } from './src/lib/rateLimiter.ts';
+import { registerAdminAndGovernanceRoutes } from './src/server/routes/adminAndGovernance.ts';
+import { registerAuthAndWorkspaceRoutes } from './src/server/routes/authAndWorkspace.ts';
+import { registerCandidatePrepRoutes } from './src/server/routes/candidatePrep.ts';
+import { registerHrPipelineRoutes } from './src/server/routes/hrPipeline.ts';
+import { registerJobManagerCandidateRoutes } from './src/server/routes/jobManagerCandidate.ts';
+import { registerOffersAndTrustRoutes } from './src/server/routes/offersAndTrust.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 export function createApiApp(options?: {
   authRateLimitMax?: number;
   apiActionRateLimitMax?: number;
 }) {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
   const authLimiter = new SlidingWindowRateLimiter(options?.authRateLimitMax ?? 40, 60_000);
   const sensitiveActionLimiter = new SlidingWindowRateLimiter(
     options?.apiActionRateLimitMax ?? 60,
@@ -29,6 +31,9 @@ export function createApiApp(options?: {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     next();
   });
 
@@ -44,11 +49,16 @@ export function createApiApp(options?: {
   });
 
   registerAuthAndWorkspaceRoutes(app, { authLimiter, sensitiveActionLimiter });
-  registerCandidatePrepRoutes(app);
+  registerCandidatePrepRoutes(app, { sensitiveActionLimiter });
   registerJobManagerCandidateRoutes(app);
   registerHrPipelineRoutes(app);
   registerOffersAndTrustRoutes(app, { sensitiveActionLimiter });
   registerAdminAndGovernanceRoutes(app, { sensitiveActionLimiter });
+
+  // Return clean JSON 404 for unmatched /api/* endpoints instead of falling through to HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
 
   // Global sanitized error handler — never expose internal stack traces to callers
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -65,6 +75,7 @@ async function startServer() {
   const app = createApiApp();
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

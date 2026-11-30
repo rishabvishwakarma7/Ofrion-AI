@@ -121,6 +121,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="min-h-screen trust-ambient-bg text-slate-900 flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#1e3a6e] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Minimal Glass Top Bar */}
       <header className="glass-nav border-b border-slate-200/70">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-3.5">
@@ -146,7 +152,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-6 py-10">
+      <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-5xl grid grid-cols-1 gap-8 lg:grid-cols-12 items-center">
           {/* Left: Crisp Value & Trust Highlights */}
           <div className="lg:col-span-5 space-y-6">

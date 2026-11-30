@@ -1,8 +1,8 @@
 import type { Express } from 'express';
-import { generateEcdsaP256KeyPair } from '../../lib/cryptoTrust';
-import { sanitizeHrFeedbackForCandidate } from '../../lib/hrFeedback';
-import { sanitizeApplicationForCandidate } from '../../lib/jobManager';
-import { sanitizeProcessFeedbackForHr } from '../../lib/hrFeedback';
+import { generateEcdsaP256KeyPair } from '../../lib/cryptoTrust.ts';
+import { sanitizeHrFeedbackForCandidate } from '../../lib/hrFeedback.ts';
+import { sanitizeApplicationForCandidate } from '../../lib/jobManager.ts';
+import { sanitizeProcessFeedbackForHr } from '../../lib/hrFeedback.ts';
 import type { SlidingWindowRateLimiter } from '../../lib/rateLimiter';
 import {
   applyRateLimit,
@@ -19,8 +19,8 @@ import {
   summarizeSnapshot,
   verifyLedgerChain,
   verifyPassword,
-} from '../context';
-import { getDb, getVault, persistAll } from '../store';
+} from '../context.ts';
+import { getDb, getVault, persistAll } from '../store.ts';
 import type {
   HrEvaluationFeedback,
   PortalRole,

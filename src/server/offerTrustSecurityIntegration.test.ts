@@ -654,5 +654,78 @@ describe('OFRION OfferTrust End-to-End Workflows, Security & Negative Tests', ()
     );
     assert.equal(reactivateRes.status, 200);
   });
+
+  it('sets hardened security headers, omits x-powered-by, returns JSON 404 for unknown API routes, and rate-limits AI routes', async () => {
+    const bootRes = await apiCall('/api/bootstrap');
+    assert.equal(bootRes.status, 200);
+    assert.equal(bootRes.headers.get('x-powered-by'), null);
+    assert.equal(bootRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(bootRes.headers.get('x-dns-prefetch-control'), 'off');
+    assert.equal(bootRes.headers.get('x-permitted-cross-domain-policies'), 'none');
+    assert.equal(bootRes.headers.get('cross-origin-resource-policy'), 'same-origin');
+
+    const notFoundApi = await apiCall<{ error: string }>('/api/nonexistent-endpoint-check');
+    assert.equal(notFoundApi.status, 404);
+    assert.equal(notFoundApi.data.error, 'API route not found.');
+
+    // Verify dedicated low-limit app triggers 429 on AI resume-assist route
+    const { createApiApp } = await import('../../server');
+    const strictApp = createApiApp({ authRateLimitMax: 20, apiActionRateLimitMax: 2 });
+    const strictServer = await new Promise<http.Server>((resolve) => {
+      const s = strictApp.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const addr = strictServer.address();
+      assert.ok(addr && typeof addr === 'object');
+      const strictBase = `http://127.0.0.1:${addr.port}`;
+
+      const sessRes = await fetch(`${strictBase}/api/auth/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: 'user-aarav', role: 'candidate' }),
+      });
+      const sessJson = (await sessRes.json()) as { token: string };
+
+      const payload = {
+        resumeVersionId: 'res-aarav-v1',
+        targetJobTitle: 'Frontend Engineer',
+        jobDescription: 'Seeking React and TypeScript developer.',
+        includeAiNarrative: false,
+      };
+      const first = await fetch(`${strictBase}/api/ats/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessJson.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const second = await fetch(`${strictBase}/api/ats/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessJson.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const third = await fetch(`${strictBase}/api/ai/resume-assist`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessJson.token}`,
+        },
+        body: JSON.stringify({
+          bullet: 'Built React components for user portal',
+          role: 'Frontend Engineer',
+        }),
+      });
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      assert.equal(third.status, 429);
+    } finally {
+      await new Promise<void>((resolve) => strictServer.close(() => resolve()));
+    }
+  });
 });
+
 

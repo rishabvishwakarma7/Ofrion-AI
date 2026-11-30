@@ -6,14 +6,39 @@ export interface RateLimitDecision {
 
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, number[]>();
+  private readonly maxRequests: number;
+  private readonly windowMs: number;
+  private readonly maxBuckets: number;
 
-  constructor(
-    private readonly maxRequests: number,
-    private readonly windowMs: number
-  ) {}
+  constructor(maxRequests: number, windowMs: number, maxBuckets: number = 10_000) {
+    this.maxRequests = maxRequests;
+    this.windowMs = windowMs;
+    this.maxBuckets = maxBuckets;
+  }
+
+  private pruneExpired(cutoff: number): void {
+    for (const [bucketKey, timestamps] of this.buckets.entries()) {
+      const active = timestamps.filter((ts) => ts > cutoff);
+      if (active.length === 0) {
+        this.buckets.delete(bucketKey);
+      } else if (active.length !== timestamps.length) {
+        this.buckets.set(bucketKey, active);
+      }
+    }
+  }
 
   check(key: string, nowMs: number = Date.now()): RateLimitDecision {
     const cutoff = nowMs - this.windowMs;
+    if (this.buckets.size >= this.maxBuckets && !this.buckets.has(key)) {
+      this.pruneExpired(cutoff);
+      if (this.buckets.size >= this.maxBuckets) {
+        const oldestKey = this.buckets.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.buckets.delete(oldestKey);
+        }
+      }
+    }
+
     const existing = (this.buckets.get(key) || []).filter((ts) => ts > cutoff);
 
     if (existing.length >= this.maxRequests) {

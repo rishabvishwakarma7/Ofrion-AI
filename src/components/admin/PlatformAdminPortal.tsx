@@ -209,7 +209,7 @@ export const PlatformAdminPortal: React.FC<PlatformAdminPortalProps> = ({
         </p>
       )}
 
-      {activeTab === 'admin-orgs' && (
+      {activeTab === 'admin-orgs' ? (
         <RoleHeroBanner
           firstName={user?.name?.split(' ')[0] || 'Ananya'}
           subtitle="OFRION Platform Governance · Human-Reviewed Verification, Campus Transparency & Appeals"
@@ -227,6 +227,17 @@ export const PlatformAdminPortal: React.FC<PlatformAdminPortalProps> = ({
           ]}
           onNavigate={onNavigate}
         />
+      ) : (
+        <div className="glass-hero rounded-2xl px-6 py-4">
+          <h1 className="text-xl font-bold font-display text-slate-900">
+            {activeTab === 'admin-fraud'
+              ? 'Fraud Investigations & Appeals Queue'
+              : 'Network Governance & Immutable Audit Trail'}
+          </h1>
+          <p className="mt-1 text-xs text-slate-600">
+            OFRION Platform Governance · Human-Reviewed Verification &amp; Due Process
+          </p>
+        </div>
       )}
 
       {/* Transparency Summary KPIs */}
@@ -321,7 +332,7 @@ export const PlatformAdminPortal: React.FC<PlatformAdminPortalProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">{org.name}</h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {org.domain} · {org.city} · {org.registrationId}
                     </p>
                   </div>
@@ -390,7 +401,7 @@ export const PlatformAdminPortal: React.FC<PlatformAdminPortalProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">{fr.targetLabel}</h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       Reported by {fr.reporterName} · Status: {fr.status}
                     </p>
                   </div>

@@ -62,4 +62,19 @@ describe('SlidingWindowRateLimiter', () => {
     const future = now + 61_000;
     expect(limiter.check('user-1', future).allowed).toBe(true);
   });
+
+  it('prunes expired buckets and evicts oldest active bucket when maxBuckets is reached', () => {
+    const capped = new SlidingWindowRateLimiter(2, 60_000, 2);
+    const t0 = 1_000_000;
+    capped.check('old-user', t0);
+    capped.check('old-user', t0);
+    capped.check('mid-user', t0 + 20_000);
+
+    // At capacity (2), still within window -> adding third key evicts 'old-user'
+    expect(capped.check('new-user', t0 + 30_000).allowed).toBe(true);
+    expect(capped.check('old-user', t0 + 31_000).allowed).toBe(true);
+
+    // Expired buckets are cleaned up when window elapses
+    expect(capped.check('fresh-user', t0 + 200_000).allowed).toBe(true);
+  });
 });
