@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Info,
   KeyRound,
   Lock,
@@ -12,6 +10,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { apiRequest } from '../lib/apiClient';
+import { paginateItems } from '../lib/uiHelpers';
 import type {
   AuditEvent,
   FraudReport,
@@ -20,6 +19,7 @@ import type {
   RecruitmentTrendMetrics,
   RestrictedBlacklistRecord,
 } from '../types/offertrust';
+import { PaginationControls } from './ui/AccessiblePrimitives';
 
 interface EcosystemTransparencyHubProps {
   recruitmentTrends?: RecruitmentTrendMetrics;
@@ -59,12 +59,11 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
     );
   }, [auditEvents, auditSearch]);
 
-  const totalAuditPages = Math.max(1, Math.ceil(filteredAudit.length / AUDIT_PAGE_SIZE));
-  const safeAuditPage = Math.min(auditPage, totalAuditPages);
-  const pagedAudit = filteredAudit.slice(
-    (safeAuditPage - 1) * AUDIT_PAGE_SIZE,
-    safeAuditPage * AUDIT_PAGE_SIZE
-  );
+  const {
+    pageItems: pagedAudit,
+    safePage: safeAuditPage,
+    totalPages: totalAuditPages,
+  } = paginateItems(filteredAudit, auditPage, AUDIT_PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -231,7 +230,7 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
                 <p className="font-mono text-[10px] text-slate-500 truncate">
                   Hash: {b.blockHash.slice(0, 22)}…
                 </p>
-                <p className="font-mono text-[10px] text-slate-400 truncate">
+                <p className="font-mono text-[10px] text-slate-500 truncate">
                   Prev: {b.previousHash.slice(0, 22)}…
                 </p>
               </div>
@@ -247,7 +246,7 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
               Accountability &amp; Governance Activity Log ({filteredAudit.length})
             </h2>
             <div className="relative w-full sm:w-64">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="Filter governance activity log"
@@ -269,40 +268,20 @@ export const EcosystemTransparencyHub: React.FC<EcosystemTransparencyHubProps> =
                   <span className="font-mono font-semibold text-slate-900 mr-2">{ev.action}</span>
                   <span className="text-slate-600">{ev.detail}</span>
                 </div>
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                   {ev.timestamp.slice(0, 19).replace('T', ' ')}
                 </span>
               </div>
             ))}
           </div>
 
-          {totalAuditPages > 1 && (
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-600">
-              <span>
-                Page {safeAuditPage} of {totalAuditPages}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safeAuditPage <= 1}
-                  onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous audit log page"
-                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={safeAuditPage >= totalAuditPages}
-                  onClick={() => setAuditPage((p) => Math.min(totalAuditPages, p + 1))}
-                  aria-label="Next audit log page"
-                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
+          <PaginationControls
+            safePage={safeAuditPage}
+            totalPages={totalAuditPages}
+            onPageChange={setAuditPage}
+            ariaLabel="Governance activity log pagination"
+            className="pt-2 border-t border-slate-100"
+          />
         </div>
       )}
     </div>
@@ -330,12 +309,11 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const totalFraudPages = Math.max(1, Math.ceil(fraudReports.length / FRAUD_PAGE_SIZE));
-  const safeFraudPage = Math.min(fraudPage, totalFraudPages);
-  const pagedFraudReports = fraudReports.slice(
-    (safeFraudPage - 1) * FRAUD_PAGE_SIZE,
-    safeFraudPage * FRAUD_PAGE_SIZE
-  );
+  const {
+    pageItems: pagedFraudReports,
+    safePage: safeFraudPage,
+    totalPages: totalFraudPages,
+  } = paginateItems(fraudReports, fraudPage, FRAUD_PAGE_SIZE);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -389,7 +367,7 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
         </p>
       )}
       {notice && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
           {notice}
         </p>
       )}
@@ -531,33 +509,13 @@ export const FraudAndBlacklistHub: React.FC<FraudAndBlacklistHubProps> = ({
                     </p>
                   </div>
                 ))}
-                {totalFraudPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
-                    <span>
-                      Page {safeFraudPage} of {totalFraudPages}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={safeFraudPage <= 1}
-                        onClick={() => setFraudPage((p) => Math.max(1, p - 1))}
-                        aria-label="Previous fraud reports page"
-                        className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={safeFraudPage >= totalFraudPages}
-                        onClick={() => setFraudPage((p) => Math.min(totalFraudPages, p + 1))}
-                        aria-label="Next fraud reports page"
-                        className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <PaginationControls
+                  safePage={safeFraudPage}
+                  totalPages={totalFraudPages}
+                  onPageChange={setFraudPage}
+                  ariaLabel="Fraud reports pagination"
+                  className="pt-2"
+                />
               </div>
             )}
           </div>

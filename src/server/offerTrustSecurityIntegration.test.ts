@@ -528,4 +528,131 @@ describe('OFRION OfferTrust End-to-End Workflows, Security & Negative Tests', ()
       await new Promise<void>((resolve) => limitedServer.close(() => resolve()));
     }
   });
+
+  it('clamps invalid pagination parameters, supports rotated-key OfferProof verification while blocking revoked keys, and blocks suspended HR amendments', async () => {
+    const hrPriyaToken = await demoSessionAs('user-priya', 'hr');
+    const hrVikramToken = await demoSessionAs('user-vikram', 'hr');
+    const companyAdminToken = await demoSessionAs('user-rohan', 'company_admin');
+    const candidateToken = await demoSessionAs('user-aarav', 'candidate');
+
+    // Invalid pagination query strings must safely fallback without returning 500 or empty slice due to NaN
+    const badPagedOffers = await apiCall<{ page: number; pageSize: number; items: unknown[] }>(
+      '/api/offers?page=abc&pageSize=-5',
+      { token: hrPriyaToken }
+    );
+    assert.equal(badPagedOffers.status, 200);
+    assert.equal(badPagedOffers.data.page, 1);
+    assert.ok(badPagedOffers.data.pageSize >= 1);
+
+    const badAuditPage = await apiCall<{ page: number; pageSize: number }>(
+      '/api/audit-events?page=NaN&pageSize=0',
+      { token: companyAdminToken }
+    );
+    assert.equal(badAuditPage.status, 200);
+    assert.equal(badAuditPage.data.page, 1);
+    assert.ok(badAuditPage.data.pageSize >= 1);
+
+    // Issue a credential before Acme rotates its signing key, then confirm OfferProof STILL verifies under the rotated key
+    const wsCand = await apiCall<{ credentials: { id: string; issuerKeyId: string; status: string }[] }>(
+      '/api/workspace',
+      { token: candidateToken }
+    );
+    const acmeCred = wsCand.data.credentials.find((c) => c.status === 'Active');
+    assert.ok(acmeCred);
+
+    const proofReqRes = await apiCall<{ id: string }>('/api/offerproof/request', {
+      method: 'POST',
+      token: hrVikramToken,
+      body: {
+        candidateId: 'user-aarav',
+        requestedClaims: ['offerExists', 'issuerName'],
+        purpose: 'Rotated key verification check',
+      },
+    });
+    assert.equal(proofReqRes.status, 201);
+
+    const presRes = await apiCall<{ id: string }>('/api/offerproof/present', {
+      method: 'POST',
+      token: candidateToken,
+      body: {
+        requestId: proofReqRes.data.id,
+        credentialId: acmeCred.id,
+        selectedClaims: ['offerExists', 'issuerName'],
+        expiryMinutes: 60,
+      },
+    });
+    assert.equal(presRes.status, 201);
+
+    // Company admin rotates Acme signing key (old key moves from active -> rotated)
+    const rotateRes = await apiCall<{ keyId: string; status: string }>('/api/company/keys/rotate', {
+      method: 'POST',
+      token: companyAdminToken,
+    });
+    assert.equal(rotateRes.status, 201);
+    assert.equal(rotateRes.data.status, 'active');
+
+    const verifyUnderRotated = await apiCall<{
+      verificationResult: { valid: boolean };
+    }>(`/api/offerproof/verify/${presRes.data.id}`, {
+      method: 'POST',
+      token: hrVikramToken,
+    });
+    assert.equal(verifyUnderRotated.status, 200);
+    assert.equal(verifyUnderRotated.data.verificationResult.valid, true);
+
+    // When issuer public key is revoked in registry, verification rejects it cleanly
+    const { getDb } = await import('./store');
+    const db = getDb();
+    const usedKey = db.publicSigningKeys.find((k) => k.keyId === acmeCred.issuerKeyId)!;
+    const prevStatus = usedKey.status;
+    usedKey.status = 'revoked';
+
+    const verifyUnderRevoked = await apiCall<{
+      verificationResult: { valid: boolean };
+    }>(`/api/offerproof/verify/${presRes.data.id}`, {
+      method: 'POST',
+      token: hrVikramToken,
+    });
+    assert.equal(verifyUnderRevoked.status, 200);
+    assert.equal(verifyUnderRevoked.data.verificationResult.valid, false);
+    usedKey.status = prevStatus;
+
+    // Suspend Priya's issuer authorization and prove /api/offers/:id/amend returns 403
+    const priyaAuth = db.issuerAuthorizations.find(
+      (a) => a.userId === 'user-priya' && a.status === 'active'
+    );
+    assert.ok(priyaAuth);
+    const suspendRes = await apiCall<{ status: string }>(
+      `/api/company/issuers/${priyaAuth.id}/status`,
+      {
+        method: 'PATCH',
+        token: companyAdminToken,
+        body: { status: 'suspended' },
+      }
+    );
+    assert.equal(suspendRes.status, 200);
+
+    const targetOffer = db.offers.find((o) => o.organizationId === 'org-acme')!;
+    const suspendedAmend = await apiCall(`/api/offers/${targetOffer.id}/amend`, {
+      method: 'POST',
+      token: hrPriyaToken,
+      body: {
+        fixedSalaryInr: 2100000,
+        reason: 'Suspended HR amendment probe',
+      },
+    });
+    assert.equal(suspendedAmend.status, 403);
+
+    // Reactivate Priya so downstream state remains consistent
+    const reactivateRes = await apiCall<{ status: string }>(
+      `/api/company/issuers/${priyaAuth.id}/status`,
+      {
+        method: 'PATCH',
+        token: companyAdminToken,
+        body: { status: 'active' },
+      }
+    );
+    assert.equal(reactivateRes.status, 200);
+  });
 });
+

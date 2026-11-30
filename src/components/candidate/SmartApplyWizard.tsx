@@ -307,8 +307,11 @@ export const SmartApplyWizard: React.FC<SmartApplyWizardProps> = ({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Full Name</label>
+                <label htmlFor="apply-fullname" className="block text-xs font-medium text-slate-700">
+                  Full Name
+                </label>
                 <input
+                  id="apply-fullname"
                   type="text"
                   readOnly
                   value={fullName}
@@ -316,8 +319,11 @@ export const SmartApplyWizard: React.FC<SmartApplyWizardProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Email Address</label>
+                <label htmlFor="apply-email" className="block text-xs font-medium text-slate-700">
+                  Email Address
+                </label>
                 <input
+                  id="apply-email"
                   type="email"
                   readOnly
                   value={email}
@@ -463,7 +469,7 @@ export const SmartApplyWizard: React.FC<SmartApplyWizardProps> = ({
                             </p>
                           </div>
                         </div>
-                        <FileText className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                        <FileText className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
                       </div>
                     </label>
                   );

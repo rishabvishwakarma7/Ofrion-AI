@@ -509,7 +509,7 @@ export const CandidateDashboard: React.FC<CandidateDashboardProps> = ({
           },
           {
             label: 'Interview Coach',
-            sublabel: 'Voice & text practice',
+            sublabel: `${interviewSessions.length} session(s) · Voice & text`,
             tab: 'interview-coach',
             icon: MessageSquareCode,
           },

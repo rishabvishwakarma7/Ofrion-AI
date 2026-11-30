@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Bookmark,
@@ -136,8 +136,31 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 }) => {
   const [navSearch, setNavSearch] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLElement>(null);
   const navItems = NAV_BY_ROLE[activeRole];
   const currentNav = navItems.find((n) => n.id === activeTab) || navItems[0];
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      mobileDrawerRef.current?.focus();
+    });
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('keydown', handleKeyDown);
+      if (mobileMenuButtonRef.current?.isConnected) {
+        mobileMenuButtonRef.current.focus();
+      }
+    };
+  }, [mobileMenuOpen]);
 
   const handleHeaderJump = (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,7 +271,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               return (
                 <React.Fragment key={item.id}>
                   {showGroup && (
-                    <p className="px-3 pt-3 pb-1 text-[11px] font-medium text-slate-400">
+                    <p className="px-3 pt-3 pb-1 text-[11px] font-semibold text-slate-600">
                       {item.group}
                     </p>
                   )}
@@ -361,6 +384,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       {/* Mobile Compact Header Bar */}
       <div className="no-print lg:hidden glass-nav border-b border-slate-200/70 px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30">
         <button
+          ref={mobileMenuButtonRef}
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-label="Open workspace navigation"
@@ -402,7 +426,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-40 lg:hidden flex">
-          <aside className="w-72 max-w-[85vw] bg-white/95 backdrop-blur-xl border-r border-slate-200 flex flex-col justify-between overflow-y-auto shadow-2xl">
+          <aside
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workspace navigation"
+            className="w-72 max-w-[85vw] bg-white/95 backdrop-blur-xl border-r border-slate-200 flex flex-col justify-between overflow-y-auto shadow-2xl focus:outline-none"
+          >
             {sidebarContent}
           </aside>
           <button
@@ -475,7 +506,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               onSubmit={handleHeaderJump}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-1.5"
             >
-              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+              <Search className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
               <label htmlFor="workspace-quick-search" className="sr-only">
                 Jump to workspace tool
               </label>
@@ -485,7 +516,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
                 placeholder="Jump to tool..."
-                className="w-32 bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="w-32 bg-transparent text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
               />
             </form>
           </div>

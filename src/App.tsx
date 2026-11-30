@@ -1,8 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { LandingPage } from './components/LandingPage';
-import { AuthScreen } from './components/AuthScreen';
-import { WorkspaceShell, type PersonaOption } from './components/WorkspaceShell';
+import type { PersonaOption } from './components/WorkspaceShell';
 import type { HrDirectoryCandidate } from './components/hr/CandidateProfileDrawer';
+
+const LandingPage = lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const AuthScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen }))
+);
+const WorkspaceShell = lazy(() =>
+  import('./components/WorkspaceShell').then((m) => ({ default: m.WorkspaceShell }))
+);
 
 const ApplicationDetailsView = lazy(() =>
   import('./components/candidate/ApplicationDetailsView').then((m) => ({
@@ -347,13 +355,23 @@ export default function App() {
   if (!workspace) {
     if (authMode) {
       return (
-        <AuthScreen
-          initialTab={authMode}
-          onLogin={handleLogin}
-          onRegisterCandidate={handleRegisterCandidate}
-          onQuickDemoEnter={enterWorkspace}
-          onBackToLanding={() => setAuthMode(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-screen trust-ambient-bg flex items-center justify-center p-6">
+              <div className="glass-panel rounded-2xl px-8 py-6 text-xs text-slate-600">
+                Loading sign-in portal...
+              </div>
+            </div>
+          }
+        >
+          <AuthScreen
+            initialTab={authMode}
+            onLogin={handleLogin}
+            onRegisterCandidate={handleRegisterCandidate}
+            onQuickDemoEnter={enterWorkspace}
+            onBackToLanding={() => setAuthMode(null)}
+          />
+        </Suspense>
       );
     }
 
@@ -364,14 +382,24 @@ export default function App() {
             {error}
           </div>
         )}
-        <LandingPage
-          bootstrap={bootstrap}
-          onEnterWorkspace={enterWorkspace}
-          onOpenAuth={(tab = 'signin') => setAuthMode(tab)}
-          onRegisterCandidate={(name, email, headline) =>
-            handleRegisterCandidate({ name, email, headline })
+        <Suspense
+          fallback={
+            <div className="min-h-screen trust-ambient-bg flex items-center justify-center p-6">
+              <div className="glass-panel rounded-2xl px-8 py-6 text-xs text-slate-600">
+                Loading OFRION...
+              </div>
+            </div>
           }
-        />
+        >
+          <LandingPage
+            bootstrap={bootstrap}
+            onEnterWorkspace={enterWorkspace}
+            onOpenAuth={(tab = 'signin') => setAuthMode(tab)}
+            onRegisterCandidate={(name, email, headline) =>
+              handleRegisterCandidate({ name, email, headline })
+            }
+          />
+        </Suspense>
       </>
     );
   }
@@ -453,31 +481,40 @@ export default function App() {
     : null;
 
   return (
-    <WorkspaceShell
-      user={workspace.user}
-      activeRole={workspace.role}
-      activeTab={activeTab}
-      personas={bootstrap?.personas || []}
-      unreadNotificationsCount={unreadNotifsCount}
-      awaitingInterviewsCount={awaitingIntvsCount}
-      isDemoSession={Boolean(workspace.isDemoSession)}
-      onSelectTab={navigateTab}
-      onSwitchPersona={enterWorkspace}
-      onExitToLanding={() => {
-        setMemorySessionToken(null);
-        setWorkspace(null);
-        setAuthMode(null);
-        clearSubViews();
-        void loadBootstrap();
-      }}
-      onOpenSignIn={() => {
-        setMemorySessionToken(null);
-        setWorkspace(null);
-        clearSubViews();
-        setAuthMode('signin');
-        void loadBootstrap();
-      }}
+    <Suspense
+      fallback={
+        <div className="min-h-screen trust-ambient-bg flex items-center justify-center p-6">
+          <div className="glass-panel rounded-2xl px-8 py-6 text-xs text-slate-600">
+            Loading workspace shell...
+          </div>
+        </div>
+      }
     >
+      <WorkspaceShell
+        user={workspace.user}
+        activeRole={workspace.role}
+        activeTab={activeTab}
+        personas={bootstrap?.personas || []}
+        unreadNotificationsCount={unreadNotifsCount}
+        awaitingInterviewsCount={awaitingIntvsCount}
+        isDemoSession={Boolean(workspace.isDemoSession)}
+        onSelectTab={navigateTab}
+        onSwitchPersona={enterWorkspace}
+        onExitToLanding={() => {
+          setMemorySessionToken(null);
+          setWorkspace(null);
+          setAuthMode(null);
+          clearSubViews();
+          void loadBootstrap();
+        }}
+        onOpenSignIn={() => {
+          setMemorySessionToken(null);
+          setWorkspace(null);
+          clearSubViews();
+          setAuthMode('signin');
+          void loadBootstrap();
+        }}
+      >
       {error && (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800" role="alert">
           {error}
@@ -1227,6 +1264,7 @@ export default function App() {
         </>
       )}
       </Suspense>
-    </WorkspaceShell>
+      </WorkspaceShell>
+    </Suspense>
   );
 }

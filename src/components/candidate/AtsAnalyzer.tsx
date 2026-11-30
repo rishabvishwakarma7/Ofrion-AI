@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, Target } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
 import type {
@@ -32,6 +32,16 @@ export const AtsAnalyzer: React.FC<AtsAnalyzerProps> = ({
   const [activeReport, setActiveReport] = useState<AtsAnalysisReport | null>(
     reports[0] || null
   );
+
+  useEffect(() => {
+    if (resumes.length === 0) {
+      if (resumeVersionId) setResumeVersionId('');
+      return;
+    }
+    if (!resumes.some((r) => r.id === resumeVersionId)) {
+      setResumeVersionId(resumes[0].id);
+    }
+  }, [resumes, resumeVersionId]);
 
   const handleJobPick = (jobId: string) => {
     setSelectedJobId(jobId);

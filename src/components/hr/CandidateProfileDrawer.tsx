@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Briefcase,
-  ExternalLink,
   GraduationCap,
   MapPin,
   Search,
@@ -10,9 +9,10 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
-import { formatUtcInTimeZone, sanitizeExternalUrl } from '../../lib/jobManager';
+import { formatUtcInTimeZone } from '../../lib/jobManager';
 import type { ApplicationStatus, CandidateProfile } from '../../types/offertrust';
 import { ApplicationStatusBadge, EmptyState, ErrorState, LoadingState } from '../jobs/JobManagerPrimitives';
+import { ModalDialog, ProfileExternalLinks } from '../ui/AccessiblePrimitives';
 
 interface HrCandidateProfilePayload {
   profile: CandidateProfile;
@@ -69,21 +69,17 @@ export const CandidateProfileDrawer: React.FC<{
     };
   }, [candidateId]);
 
-  if (!candidateId) return null;
-
   const p = data?.profile;
-  const safePortfolio = p ? sanitizeExternalUrl(p.portfolioUrl) : { valid: true, value: '' };
-  const safeLinkedIn = p ? sanitizeExternalUrl(p.linkedinUrl) : { valid: true, value: '' };
-  const safeGitHub = p ? sanitizeExternalUrl(p.githubUrl) : { valid: true, value: '' };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hr-candidate-profile-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+    <ModalDialog
+      open={Boolean(candidateId)}
+      onClose={onClose}
+      labelledBy="hr-candidate-profile-title"
+      maxWidthClass="max-w-3xl"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+      containerClassName="glass-panel max-h-[88vh] overflow-y-auto rounded-2xl bg-white/95 p-6 sm:p-7 space-y-6 shadow-2xl"
     >
-      <div className="glass-panel w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl bg-white/95 p-6 sm:p-7 space-y-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200/70 pb-4">
           <div>
             <p className="text-[11px] font-semibold text-[#1e3a6e]">
@@ -224,40 +220,12 @@ export const CandidateProfileDrawer: React.FC<{
               )}
             </div>
 
-            {(safePortfolio.value || safeLinkedIn.value || safeGitHub.value) && (
-              <div className="border-t border-slate-200/70 pt-4 flex flex-wrap items-center gap-2.5 text-xs">
-                {safePortfolio.value && (
-                  <a
-                    href={safePortfolio.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                  >
-                    Portfolio <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                )}
-                {safeLinkedIn.value && (
-                  <a
-                    href={safeLinkedIn.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                  >
-                    LinkedIn <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                )}
-                {safeGitHub.value && (
-                  <a
-                    href={safeGitHub.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                  >
-                    GitHub <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            )}
+            <ProfileExternalLinks
+              portfolioUrl={p.portfolioUrl}
+              linkedinUrl={p.linkedinUrl}
+              githubUrl={p.githubUrl}
+              className="border-t border-slate-200/70 pt-4"
+            />
 
             {data?.applicationsAtOrg && data.applicationsAtOrg.length > 0 && (
               <div className="border-t border-slate-200/70 pt-4 space-y-2.5">
@@ -285,8 +253,7 @@ export const CandidateProfileDrawer: React.FC<{
             )}
           </div>
         )}
-      </div>
-    </div>
+    </ModalDialog>
   );
 };
 
@@ -337,7 +304,7 @@ export const HrCandidateDirectoryView: React.FC<{
         </div>
 
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/85 px-3 py-2 w-full sm:w-72">
-          <Search className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+          <Search className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
           <label htmlFor="hr-directory-search" className="sr-only">
             Search candidate profiles
           </label>
@@ -347,7 +314,7 @@ export const HrCandidateDirectoryView: React.FC<{
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, skill, or city..."
-            className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
           />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { PortalRole } from '../types/offertrust';
+import { getNextTabIndex } from '../lib/uiHelpers';
 
 interface AuthScreenProps {
   initialTab?: 'signin' | 'register';
@@ -61,6 +62,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleAuthTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = tab === 'signin' ? 0 : 1;
+    const nextIdx = getNextTabIndex(e.key, currentIndex, 2);
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const nextTab = nextIdx === 0 ? 'signin' : 'register';
+    setTab(nextTab);
+    setError(null);
+    tabRefs.current[nextIdx]?.focus();
+  };
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,14 +192,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div
                   role="tablist"
                   aria-label="Authentication mode"
+                  onKeyDown={handleAuthTabKeyDown}
                   className="inline-flex rounded-xl bg-slate-100/90 p-1"
                 >
                   <button
+                    ref={(el) => {
+                      tabRefs.current[0] = el;
+                    }}
+                    id="auth-tab-signin"
                     type="button"
                     role="tab"
+                    tabIndex={tab === 'signin' ? 0 : -1}
                     aria-selected={tab === 'signin'}
                     aria-controls="auth-panel-signin"
-                    id="auth-tab-signin"
                     onClick={() => {
                       setTab('signin');
                       setError(null);
@@ -200,11 +218,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     Sign In
                   </button>
                   <button
+                    ref={(el) => {
+                      tabRefs.current[1] = el;
+                    }}
+                    id="auth-tab-register"
                     type="button"
                     role="tab"
+                    tabIndex={tab === 'register' ? 0 : -1}
                     aria-selected={tab === 'register'}
                     aria-controls="auth-panel-register"
-                    id="auth-tab-register"
                     onClick={() => {
                       setTab('register');
                       setError(null);
@@ -234,7 +256,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               )}
 
               {tab === 'signin' ? (
-                <form id="auth-panel-signin" role="tabpanel" aria-labelledby="auth-tab-signin" onSubmit={handleSignInSubmit} className="space-y-4">
+                <form
+                  id="auth-panel-signin"
+                  role="tabpanel"
+                  aria-labelledby="auth-tab-signin"
+                  onSubmit={handleSignInSubmit}
+                  className="space-y-4"
+                >
                   <div>
                     <label htmlFor="auth-login-email" className="block text-xs font-medium text-slate-700">
                       Email Address
@@ -247,7 +275,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.in"
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1e3a6e] focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#1e3a6e] focus:outline-none"
                     />
                   </div>
 
@@ -264,13 +292,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1e3a6e] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#1e3a6e] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowSignInPass((v) => !v)}
                         aria-label={showSignInPass ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                       >
                         {showSignInPass ? (
                           <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -291,7 +319,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </button>
                 </form>
               ) : (
-                <form id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form
+                  id="auth-panel-register"
+                  role="tabpanel"
+                  aria-labelledby="auth-tab-register"
+                  onSubmit={handleRegisterSubmit}
+                  className="space-y-3.5"
+                >
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div>
                       <label htmlFor="auth-reg-name" className="block text-xs font-medium text-slate-700">
@@ -300,7 +334,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-name"
                         type="text"
-                        autoComplete="name"
                         required
                         value={regName}
                         onChange={(e) => setRegName(e.target.value)}
@@ -315,7 +348,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-email"
                         type="email"
-                        autoComplete="email"
                         required
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
@@ -362,7 +394,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <input
                         id="auth-reg-password"
                         type={showRegPass ? 'text' : 'password'}
-                        autoComplete="new-password"
                         required
                         minLength={6}
                         value={regPassword}
@@ -374,7 +405,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         type="button"
                         onClick={() => setShowRegPass((v) => !v)}
                         aria-label={showRegPass ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                       >
                         {showRegPass ? (
                           <EyeOff className="h-4 w-4" aria-hidden="true" />

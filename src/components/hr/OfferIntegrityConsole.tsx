@@ -1,9 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   FileCheck2,
   Flag,
@@ -17,11 +15,13 @@ import {
   toVerificationDisplayStatus,
   type VerificationDisplayStatus,
 } from '../../lib/offerTrustValidation';
+import { paginateItems } from '../../lib/uiHelpers';
 import type {
   FraudReport,
   OfferIntegrityCase,
   OfferIntegrityStatus,
 } from '../../types/offertrust';
+import { PaginationControls } from '../ui/AccessiblePrimitives';
 
 interface OfferIntegrityConsoleProps {
   cases: OfferIntegrityCase[];
@@ -117,12 +117,11 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
     });
   }, [cases, historyFilter, historySearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredCases.length / CASES_PER_PAGE));
-  const safePage = Math.min(historyPage, totalPages);
-  const paginatedCases = filteredCases.slice(
-    (safePage - 1) * CASES_PER_PAGE,
-    safePage * CASES_PER_PAGE
-  );
+  const {
+    pageItems: paginatedCases,
+    safePage,
+    totalPages,
+  } = paginateItems(filteredCases, historyPage, CASES_PER_PAGE);
 
   const activeCase = cases.find((c) => c.id === selectedCaseId) || cases[0] || null;
   const activeEffectiveStatus = activeCase
@@ -135,6 +134,12 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
   const [decisionStatus, setDecisionStatus] = useState<OfferIntegrityStatus>('Manual review');
   const [decisionRationale, setDecisionRationale] = useState('');
   const [fraudNotice, setFraudNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDecisionStatus(activeCase?.humanDecision?.decision || 'Manual review');
+    setDecisionRationale('');
+    setFraudNotice(null);
+  }, [activeCase?.id, activeCase?.humanDecision?.decision]);
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,16 +187,16 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
     }
 
     setFileName(file.name);
-    if (isPdf) {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i += 1) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64 = btoa(binary);
-      setBusy(true);
-      try {
+    try {
+      if (isPdf) {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i += 1) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64 = btoa(binary);
+        setBusy(true);
         const created = await apiRequest<OfferIntegrityCase>('/api/offerintegrity/analyze', {
           method: 'POST',
           body: JSON.stringify({
@@ -204,14 +209,15 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
         onCaseCreated(created);
         setSelectedCaseId(created.id);
         setHistoryPage(1);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'PDF extraction failed.');
-      } finally {
-        setBusy(false);
+      } else {
+        const text = await file.text();
+        setTextContent(text);
       }
-    } else {
-      const text = await file.text();
-      setTextContent(text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read or analyze uploaded file.');
+    } finally {
+      setBusy(false);
+      e.target.value = '';
     }
   };
 
@@ -374,7 +380,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+                <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
                 <input
                   type="text"
                   aria-label="Search verification history"
@@ -439,33 +445,13 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
               </div>
             )}
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-1 text-xs text-slate-600">
-                <span>
-                  Page {safePage} of {totalPages}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                    aria-label="Previous verification history page"
-                    className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
-                    aria-label="Next verification history page"
-                    className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <PaginationControls
+              safePage={safePage}
+              totalPages={totalPages}
+              onPageChange={setHistoryPage}
+              ariaLabel="Verification history pagination"
+              className="pt-1"
+            />
           </div>
         </form>
 
@@ -602,7 +588,7 @@ export const OfferIntegrityConsole: React.FC<OfferIntegrityConsoleProps> = ({
                 </div>
 
                 {fraudNotice && (
-                  <p className="text-xs font-medium text-emerald-700">{fraudNotice}</p>
+                  <p role="status" className="text-xs font-medium text-emerald-700">{fraudNotice}</p>
                 )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

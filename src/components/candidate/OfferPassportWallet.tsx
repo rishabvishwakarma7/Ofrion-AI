@@ -191,16 +191,16 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
       return;
     }
     setExternalFileName(file.name);
-    if (isPdf) {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i += 1) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64 = btoa(binary);
-      setScanBusy(true);
-      try {
+    try {
+      if (isPdf) {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i += 1) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64 = btoa(binary);
+        setScanBusy(true);
         const ic = await apiRequest<OfferIntegrityCase>('/api/offerintegrity/analyze', {
           method: 'POST',
           body: JSON.stringify({
@@ -212,14 +212,15 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
         });
         onIntegrityCaseAdded(ic);
         setSuccessMsg(`Scanned PDF "${file.name}" (${ic.recommendedOutcome}).`);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'PDF extraction failed.');
-      } finally {
-        setScanBusy(false);
+      } else {
+        const txt = await file.text();
+        setExternalText(txt);
       }
-    } else {
-      const txt = await file.text();
-      setExternalText(txt);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Offer file extraction failed.');
+    } finally {
+      setScanBusy(false);
+      e.target.value = '';
     }
   };
 
@@ -259,6 +260,7 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
       </div>
       <textarea
         rows={4}
+        aria-label="Offer document text for fake and duplicate detection"
         value={externalText}
         onChange={(e) => setExternalText(e.target.value)}
         placeholder="Paste offer text or upload a PDF to detect fake, altered, or duplicate offers..."
@@ -522,7 +524,10 @@ export const OfferPassportWallet: React.FC<OfferPassportWalletProps> = ({
         </p>
       )}
       {successMsg && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+        <p
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+        >
           {successMsg}
         </p>
       )}

@@ -534,5 +534,65 @@ describe('OFRION Job Application Manager API Security & Lifecycle Integration', 
     assert.equal(razorProc.candidateId, undefined);
     assert.equal(razorProc.candidateName, 'Anonymous Candidate');
   });
+
+  it('blocks cross-user IDOR on /api/interviews/:id/answer and handles invalid notification pagination cleanly', async () => {
+    const aaravToken = await loginAs('user-aarav', 'candidate');
+    const regOther = await jsonReq<{ token: string }>('/api/auth/register-candidate', {
+      method: 'POST',
+      body: {
+        name: 'Siddharth Nair',
+        email: `sid.${Date.now()}@example.in`,
+        headline: 'QA Engineer',
+      },
+    });
+    assert.equal(regOther.status, 201);
+    const otherToken = regOther.data.token;
+
+    // Seeded or newly inserted interview session belonging to Aarav cannot be answered by another user (403)
+    const { getDb } = await import('./store');
+    const db = getDb();
+    let aaravIntv = db.interviewSessions.find((s) => s.candidateId === 'user-aarav');
+    if (!aaravIntv) {
+      aaravIntv = {
+        id: `intv-idor-${Date.now()}`,
+        candidateId: 'user-aarav',
+        candidateName: 'Aarav Mehta',
+        mode: 'candidate_practice',
+        jobTitle: 'Senior Frontend Engineer',
+        interviewType: 'Technical',
+        difficulty: 'Mid',
+        recordingConsentGiven: true,
+        turns: [],
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      db.interviewSessions.unshift(aaravIntv);
+    }
+
+    const crossAnswer = await jsonReq(`/api/interviews/${aaravIntv.id}/answer`, {
+      method: 'POST',
+      token: otherToken,
+      body: { question: 'Describe state management.', answer: 'Unauthorized attempt.' },
+    });
+    assert.equal(crossAnswer.status, 403);
+
+    // Candidate cannot spoof another candidateId on /api/interviews/start without consent -> 400
+    const missingConsent = await jsonReq('/api/interviews/start', {
+      method: 'POST',
+      token: otherToken,
+      body: { jobTitle: 'QA Engineer', recordingConsentGiven: false, candidateId: 'user-aarav' },
+    });
+    assert.equal(missingConsent.status, 400);
+
+    // Invalid pagination on /api/me/notifications safely clamps without error
+    const badNotifs = await jsonReq<{ page: number; pageSize: number; items: unknown[] }>(
+      '/api/me/notifications?page=NaN&pageSize=-2',
+      { token: aaravToken }
+    );
+    assert.equal(badNotifs.status, 200);
+    assert.equal(badNotifs.data.page, 1);
+    assert.ok(badNotifs.data.pageSize >= 1);
+  });
 });
+
 

@@ -7,6 +7,8 @@ import {
   getNormalizedStatus,
 } from '../../lib/jobManager';
 import type { ApplicationStatus, JobApplication } from '../../types/offertrust';
+import { paginateItems } from '../../lib/uiHelpers';
+import { PaginationControls } from '../ui/AccessiblePrimitives';
 import {
   ApplicationStatusBadge,
   CompanyBadge,
@@ -82,9 +84,11 @@ export const MyApplicationsView: React.FC<MyApplicationsViewProps> = ({
       });
   }, [applications, statusFilter, dateWindow, search, sortBy]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pagedApps = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const { totalPages, safePage, pageItems: pagedApps } = paginateItems(
+    filtered,
+    page,
+    pageSize
+  );
   const withdrawnApps = filtered.filter((a) => getNormalizedStatus(a) === 'withdrawn');
 
   return (
@@ -148,7 +152,7 @@ export const MyApplicationsView: React.FC<MyApplicationsViewProps> = ({
       <div className="glass-panel rounded-xl p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search
-            className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -283,31 +287,14 @@ export const MyApplicationsView: React.FC<MyApplicationsViewProps> = ({
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-slate-600">
-              <span className="tabular-nums">
-                Page {safePage} of {totalPages}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
+          <PaginationControls
+            safePage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            itemLabel="applications"
+          />
         </div>
       ) : (
         /* KANBAN VIEW (Read-Only Recruiter-Controlled Statuses) */
@@ -341,7 +328,7 @@ export const MyApplicationsView: React.FC<MyApplicationsViewProps> = ({
                       </span>
                     </div>
                     {colApps.length === 0 ? (
-                      <p className="text-[11px] text-slate-400 pt-2">No applications</p>
+                      <p className="text-[11px] text-slate-500 pt-2">No applications</p>
                     ) : (
                       colApps.map((app) => (
                         <button

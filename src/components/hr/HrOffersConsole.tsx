@@ -1,19 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   FileSignature,
   GitCompare,
   Search,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
+import { paginateItems } from '../../lib/uiHelpers';
 import type {
   EmploymentOffer,
   OfferLifecycleStatus,
   SignedOfferCredential,
   UserAccount,
 } from '../../types/offertrust';
+import { PaginationControls } from '../ui/AccessiblePrimitives';
 
 const OFFERS_PER_PAGE = 6;
 
@@ -63,12 +63,17 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
     );
   }, [offers, offerSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredOffers.length / OFFERS_PER_PAGE));
-  const safePage = Math.min(offerPage, totalPages);
-  const pagedOffers = filteredOffers.slice(
-    (safePage - 1) * OFFERS_PER_PAGE,
-    safePage * OFFERS_PER_PAGE
-  );
+  useEffect(() => {
+    if (!candidateId && candidateDirectory[0]?.id) {
+      setCandidateId(candidateDirectory[0].id);
+    }
+  }, [candidateDirectory, candidateId]);
+
+  const {
+    pageItems: pagedOffers,
+    safePage,
+    totalPages,
+  } = paginateItems(filteredOffers, offerPage, OFFERS_PER_PAGE);
 
   const handleIssueOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,7 +160,7 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
         </p>
       )}
       {success && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
           {success}
         </p>
       )}
@@ -310,7 +315,7 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
               Organization Issued Offers ({filteredOffers.length})
             </h2>
             <div className="relative w-full sm:w-60">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="Search issued offers"
@@ -478,33 +483,13 @@ export const HrOffersConsole: React.FC<HrOffersConsoleProps> = ({
             ))
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
-              <span>
-                Page {safePage} of {totalPages}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setOfferPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous offers page"
-                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setOfferPage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="Next offers page"
-                  className="rounded border border-slate-300 p-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
+          <PaginationControls
+            safePage={safePage}
+            totalPages={totalPages}
+            onPageChange={setOfferPage}
+            ariaLabel="Issued offers pagination"
+            className="pt-2"
+          />
         </div>
       </div>
     </div>

@@ -12,6 +12,8 @@ import type {
   ResumeVersion,
   SavedJobRecord,
 } from '../../types/offertrust';
+import { paginateItems } from '../../lib/uiHelpers';
+import { PaginationControls } from '../ui/AccessiblePrimitives';
 import { EmptyState, JobCard } from '../jobs/JobManagerPrimitives';
 
 const COMMON_SKILL_FILTERS = [
@@ -111,9 +113,11 @@ export const FindJobsView: React.FC<FindJobsViewProps> = ({
     candidateSkills,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pagedJobs = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const { totalPages, safePage, pageItems: pagedJobs } = paginateItems(
+    filtered,
+    page,
+    pageSize
+  );
 
   const toggleSkill = (skill: string) => {
     setPage(1);
@@ -176,7 +180,7 @@ export const FindJobsView: React.FC<FindJobsViewProps> = ({
       <div className="glass-panel rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
           <Search
-            className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -434,26 +438,14 @@ export const FindJobsView: React.FC<FindJobsViewProps> = ({
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50 cursor-pointer"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50 cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <PaginationControls
+            safePage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            itemLabel="opportunities"
+          />
         </div>
       </div>
     </div>

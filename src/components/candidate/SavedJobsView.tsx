@@ -95,7 +95,7 @@ export const SavedJobsView: React.FC<SavedJobsViewProps> = ({
       <div className="glass-panel rounded-xl p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search
-            className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -163,7 +163,7 @@ export const SavedJobsView: React.FC<SavedJobsViewProps> = ({
                   <h2 className="text-base font-bold text-slate-900">{job.title}</h2>
                   <p className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <Clock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                       Deadline: {deadlineLabel}
                     </span>
                     <span>

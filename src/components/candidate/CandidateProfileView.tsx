@@ -3,18 +3,16 @@ import {
   AlertCircle,
   CheckCircle2,
   Eye,
-  ExternalLink,
-  Plus,
   Save,
   ShieldCheck,
   UserCheck,
-  X,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/apiClient';
 import {
   computeCandidateProfileCompleteness,
   sanitizeExternalUrl,
 } from '../../lib/jobManager';
+import { ProfileExternalLinks, TokenTagEditor } from '../ui/AccessiblePrimitives';
 import type {
   CandidateProfile,
   UserAccount,
@@ -48,10 +46,6 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
   onProfileSaved,
 }) => {
   const [form, setForm] = useState<CandidateProfile>(profile);
-  const [skillInput, setSkillInput] = useState('');
-  const [locationInput, setLocationInput] = useState('');
-  const [certInput, setCertInput] = useState('');
-  const [languageInput, setLanguageInput] = useState('');
   const [previewHrView, setPreviewHrView] = useState(false);
 
   const [busy, setBusy] = useState(false);
@@ -66,8 +60,7 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
 
   const addListToken = (
     field: 'skills' | 'preferredLocations' | 'certifications' | 'languages',
-    rawVal: string,
-    clearInput: () => void
+    rawVal: string
   ) => {
     const val = rawVal.trim();
     if (!val) return;
@@ -78,7 +71,6 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
       }
       return { ...prev, [field]: [...current, val] };
     });
-    clearInput();
   };
 
   const removeListToken = (
@@ -156,10 +148,6 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
       setBusy(false);
     }
   };
-
-  const safePortfolio = sanitizeExternalUrl(form.portfolioUrl);
-  const safeLinkedIn = sanitizeExternalUrl(form.linkedinUrl);
-  const safeGitHub = sanitizeExternalUrl(form.githubUrl);
 
   return (
     <div className="space-y-6">
@@ -356,40 +344,12 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
             </p>
           </div>
 
-          {(safePortfolio.value || safeLinkedIn.value || safeGitHub.value) && (
-            <div className="border-t border-slate-200/70 pt-5 flex flex-wrap items-center gap-3 text-xs">
-              {safePortfolio.value && (
-                <a
-                  href={safePortfolio.value}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                >
-                  Portfolio <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-              {safeLinkedIn.value && (
-                <a
-                  href={safeLinkedIn.value}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                >
-                  LinkedIn <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-              {safeGitHub.value && (
-                <a
-                  href={safeGitHub.value}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-[#1e3a6e] hover:bg-slate-50"
-                >
-                  GitHub <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          )}
+          <ProfileExternalLinks
+            portfolioUrl={form.portfolioUrl}
+            linkedinUrl={form.linkedinUrl}
+            githubUrl={form.githubUrl}
+            className="border-t border-slate-200/70 pt-5"
+          />
         </section>
       ) : (
         <form onSubmit={handleSave} className="glass-panel rounded-2xl p-6 sm:p-8 space-y-8">
@@ -624,48 +584,17 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
             </div>
 
             {/* Interactive Skills Editor */}
-            <div className="space-y-2">
-              <label htmlFor="prof-skill-input" className="block text-xs font-medium text-slate-700">
-                Core Skills ({form.skills.length})
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {form.skills.map((skill) => (
-                  <button
-                    key={skill}
-                    type="button"
-                    onClick={() => removeListToken('skills', skill)}
-                    aria-label={`Remove skill ${skill}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-800 hover:border-rose-300 hover:text-rose-700 cursor-pointer"
-                  >
-                    <span>{skill}</span>
-                    <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2 max-w-md">
-                <input
-                  id="prof-skill-input"
-                  type="text"
-                  value={skillInput}
-                  onChange={(e) => setSkillInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addListToken('skills', skillInput, () => setSkillInput(''));
-                    }
-                  }}
-                  placeholder="Add skill (e.g. GraphQL) and press Add"
-                  className="flex-1 rounded-xl border border-slate-200 bg-white/85 px-3 py-1.5 text-xs text-slate-900 focus:border-[#1e3a6e] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => addListToken('skills', skillInput, () => setSkillInput(''))}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add
-                </button>
-              </div>
+            <div className="max-w-lg">
+              <TokenTagEditor
+                id="prof-skill-input"
+                label={`Core Skills (${form.skills.length})`}
+                items={form.skills}
+                onAdd={(val) => addListToken('skills', val)}
+                onRemove={(skill) => removeListToken('skills', skill)}
+                placeholder="Add skill (e.g. GraphQL) and press Enter or Add"
+                emptyText="No core skills added yet."
+                chipClassName="border-slate-200 bg-white/90 text-slate-800"
+              />
             </div>
 
             {/* Workplace & Employment Mode Toggles */}
@@ -719,115 +648,36 @@ export const CandidateProfileView: React.FC<CandidateProfileViewProps> = ({
 
             {/* Preferred Locations, Certifications, Languages */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <label htmlFor="prof-pref-loc" className="block text-xs font-medium text-slate-700">
-                  Preferred Locations
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {form.preferredLocations.map((loc) => (
-                    <button
-                      key={loc}
-                      type="button"
-                      onClick={() => removeListToken('preferredLocations', loc)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/85 px-2 py-0.5 text-[11px] text-slate-700 hover:border-rose-300 cursor-pointer"
-                    >
-                      <span>{loc}</span>
-                      <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5">
-                  <input
-                    id="prof-pref-loc"
-                    type="text"
-                    value={locationInput}
-                    onChange={(e) => setLocationInput(e.target.value)}
-                    placeholder="Add city..."
-                    className="flex-1 rounded-xl border border-slate-200 bg-white/85 px-2.5 py-1.5 text-xs focus:border-[#1e3a6e] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addListToken('preferredLocations', locationInput, () => setLocationInput(''))
-                    }
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="prof-cert-input" className="block text-xs font-medium text-slate-700">
-                  Certifications
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {form.certifications.map((cert) => (
-                    <button
-                      key={cert}
-                      type="button"
-                      onClick={() => removeListToken('certifications', cert)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/85 px-2 py-0.5 text-[11px] text-slate-700 hover:border-rose-300 cursor-pointer"
-                    >
-                      <span>{cert}</span>
-                      <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5">
-                  <input
-                    id="prof-cert-input"
-                    type="text"
-                    value={certInput}
-                    onChange={(e) => setCertInput(e.target.value)}
-                    placeholder="Add certification..."
-                    className="flex-1 rounded-xl border border-slate-200 bg-white/85 px-2.5 py-1.5 text-xs focus:border-[#1e3a6e] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => addListToken('certifications', certInput, () => setCertInput(''))}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="prof-lang-input" className="block text-xs font-medium text-slate-700">
-                  Languages
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {form.languages.map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => removeListToken('languages', lang)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/85 px-2 py-0.5 text-[11px] text-slate-700 hover:border-rose-300 cursor-pointer"
-                    >
-                      <span>{lang}</span>
-                      <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5">
-                  <input
-                    id="prof-lang-input"
-                    type="text"
-                    value={languageInput}
-                    onChange={(e) => setLanguageInput(e.target.value)}
-                    placeholder="Add language..."
-                    className="flex-1 rounded-xl border border-slate-200 bg-white/85 px-2.5 py-1.5 text-xs focus:border-[#1e3a6e] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => addListToken('languages', languageInput, () => setLanguageInput(''))}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
+              <TokenTagEditor
+                id="prof-pref-loc"
+                label="Preferred Locations"
+                items={form.preferredLocations}
+                onAdd={(val) => addListToken('preferredLocations', val)}
+                onRemove={(loc) => removeListToken('preferredLocations', loc)}
+                placeholder="Add city..."
+                emptyText="No preferred locations added."
+                chipClassName="border-slate-200 bg-white/85 text-slate-700"
+              />
+              <TokenTagEditor
+                id="prof-cert-input"
+                label="Certifications"
+                items={form.certifications}
+                onAdd={(val) => addListToken('certifications', val)}
+                onRemove={(cert) => removeListToken('certifications', cert)}
+                placeholder="Add certification..."
+                emptyText="No certifications listed."
+                chipClassName="border-slate-200 bg-white/85 text-slate-700"
+              />
+              <TokenTagEditor
+                id="prof-lang-input"
+                label="Languages"
+                items={form.languages}
+                onAdd={(val) => addListToken('languages', val)}
+                onRemove={(lang) => removeListToken('languages', lang)}
+                placeholder="Add language..."
+                emptyText="No languages listed."
+                chipClassName="border-slate-200 bg-white/85 text-slate-700"
+              />
             </div>
           </section>
 

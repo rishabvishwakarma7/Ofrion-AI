@@ -9,6 +9,24 @@ interface InterviewCoachProps {
   onSessionUpdated: (session: InterviewSession) => void;
 }
 
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: () => void;
+  onend: () => void;
+  start: () => void;
+  stop: () => void;
+}
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+};
+
 export const InterviewCoach: React.FC<InterviewCoachProps> = ({
   sessions,
   initialJobTitle,
@@ -37,6 +55,13 @@ export const InterviewCoach: React.FC<InterviewCoachProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+    };
+  }, []);
 
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,25 +125,14 @@ export const InterviewCoach: React.FC<InterviewCoachProps> = ({
       setListening(false);
       return;
     }
-    const SpeechRec =
-      (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    const speechWin = window as SpeechWindow;
+    const SpeechRec = speechWin.SpeechRecognition || speechWin.webkitSpeechRecognition;
 
     if (!SpeechRec) {
       setError('Voice dictation is not supported in this browser; please type your answer.');
       return;
     }
-    const rec = new (SpeechRec as new () => {
-      lang: string;
-      interimResults: boolean;
-      continuous: boolean;
-      onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-      onerror: () => void;
-      onend: () => void;
-      start: () => void;
-      stop: () => void;
-    })();
+    const rec = new SpeechRec();
     rec.lang = 'en-IN';
     rec.interimResults = false;
     rec.continuous = true;

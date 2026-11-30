@@ -11,7 +11,11 @@ import {
   MapPin,
   ShieldAlert,
 } from 'lucide-react';
-import { formatUtcInTimeZone, getNormalizedStatus } from '../../lib/jobManager';
+import {
+  formatUtcInTimeZone,
+  getNormalizedStatus,
+  sanitizeExternalUrl,
+} from '../../lib/jobManager';
 import type {
   JobApplication,
   PublicJobProjection,
@@ -81,20 +85,20 @@ export const JobDetailsView: React.FC<JobDetailsViewProps> = ({
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{job.title}</h1>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <MapPin className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 {job.location} · {job.workplaceType || 'Hybrid'}
               </span>
               <span className="inline-flex items-center gap-1">
-                <Briefcase className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Briefcase className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 {job.employmentType} · {job.experienceMinYears}
                 {job.experienceMaxYears ? `–${job.experienceMaxYears}` : '+'} yrs
               </span>
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 Posted {posted}
               </span>
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Clock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 Deadline {deadline}
               </span>
             </div>
@@ -247,17 +251,20 @@ export const JobDetailsView: React.FC<JobDetailsViewProps> = ({
                   <span className="text-amber-700 font-medium">Pending Approval</span>
                 )}
               </p>
-              {job.organizationWebsite && (
-                <a
-                  href={job.organizationWebsite}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#1e3a6e] font-medium hover:underline pt-1"
-                >
-                  Company Website
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
+              {(() => {
+                const safeSite = sanitizeExternalUrl(job.organizationWebsite || '');
+                return safeSite.valid && safeSite.value ? (
+                  <a
+                    href={safeSite.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#1e3a6e] font-medium hover:underline pt-1"
+                  >
+                    Company Website
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ) : null;
+              })()}
             </div>
           </section>
 

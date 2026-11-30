@@ -179,7 +179,7 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
         </p>
       )}
       {notice && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
           {notice}
         </p>
       )}
@@ -440,7 +440,7 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
                       <p className="text-slate-500">
                         {auth.roleTitle} · {auth.issuerEmail}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-400">Key: {auth.keyId}</p>
+                      <p className="font-mono text-[11px] text-slate-500">Key: {auth.keyId}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
@@ -580,7 +580,7 @@ export const CompanyPortal: React.FC<CompanyPortalProps> = ({
                 <p className="font-mono text-[10px] text-slate-500 truncate">
                   Hash: {b.blockHash.slice(0, 20)}…
                 </p>
-                <p className="font-mono text-[10px] text-slate-400 truncate">
+                <p className="font-mono text-[10px] text-slate-500 truncate">
                   Prev: {b.previousHash.slice(0, 20)}…
                 </p>
               </div>

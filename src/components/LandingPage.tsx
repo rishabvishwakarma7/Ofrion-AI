@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { PortalRole } from '../types/offertrust';
 import { apiRequest } from '../lib/apiClient';
+import { getNextTabIndex } from '../lib/uiHelpers';
 
 interface BootstrapSummary {
   personas: {
@@ -162,6 +163,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [regHeadline, setRegHeadline] = useState('');
   const [regBusy, setRegBusy] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
+  const roleTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const roleShowcases: RoleShowcaseItem[] = [
     {
@@ -300,6 +302,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const activeShowcase =
     roleShowcases.find((item) => item.key === activeRoleTab) || roleShowcases[0];
   const activeStep = WORKFLOW_STEPS[activeStepIdx] || WORKFLOW_STEPS[0];
+
+  const handleRoleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = roleShowcases.findIndex((item) => item.key === activeRoleTab);
+    const nextIndex = getNextTabIndex(e.key, currentIndex < 0 ? 0 : currentIndex, roleShowcases.length);
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const target = roleShowcases[nextIndex];
+    if (target) {
+      setActiveRoleTab(target.key);
+      roleTabRefs.current[nextIndex]?.focus();
+    }
+  };
 
   const handlePublicVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -640,16 +654,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div
                 role="tablist"
                 aria-label="Stakeholder portals"
+                onKeyDown={handleRoleTabKeyDown}
                 className="glass-panel inline-flex flex-wrap justify-center gap-1 rounded-xl p-1.5"
               >
-                {roleShowcases.map((item) => {
+                {roleShowcases.map((item, idx) => {
                   const isActive = item.key === activeRoleTab;
                   return (
                     <button
+                      ref={(el) => {
+                        roleTabRefs.current[idx] = el;
+                      }}
+                      id={`role-tab-${item.key}`}
                       key={item.key}
                       type="button"
                       role="tab"
+                      tabIndex={isActive ? 0 : -1}
                       aria-selected={isActive}
+                      aria-controls={`role-panel-${item.key}`}
                       onClick={() => setActiveRoleTab(item.key)}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
@@ -678,7 +699,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             {/* Single Airy Frosted Glass Showcase Card */}
-            <div className="mt-6 glass-panel rounded-2xl p-6 lg:p-8 grid grid-cols-1 gap-8 lg:grid-cols-12 items-center">
+            <div
+              id={`role-panel-${activeShowcase.key}`}
+              role="tabpanel"
+              aria-labelledby={`role-tab-${activeShowcase.key}`}
+              className="mt-6 glass-panel rounded-2xl p-6 lg:p-8 grid grid-cols-1 gap-8 lg:grid-cols-12 items-center"
+            >
               <div className="lg:col-span-6 space-y-4">
                 <div className="flex items-center gap-3">
                   {activeShowcase.avatarUrl ? (
@@ -837,7 +863,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     >
                       <span>{step.num}</span>
                       <ArrowRight
-                        className={`h-3.5 w-3.5 ${isActive ? 'text-blue-600' : 'text-slate-400'}`}
+                        className={`h-3.5 w-3.5 ${isActive ? 'text-blue-600' : 'text-slate-500'}`}
                         aria-hidden="true"
                       />
                     </button>
@@ -998,7 +1024,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               )}
 
               {verifyResult && (
-                <div className="mt-5 rounded-xl border border-slate-200/80 bg-white/90 p-5">
+                <div role="status" className="mt-5 rounded-xl border border-slate-200/80 bg-white/90 p-5">
                   {verifyResult.found ? (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">

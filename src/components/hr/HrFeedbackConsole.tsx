@@ -552,7 +552,7 @@ export const HrFeedbackConsole: React.FC<HrFeedbackConsoleProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -602,7 +602,7 @@ export const HrFeedbackConsole: React.FC<HrFeedbackConsoleProps> = ({
                         <h3 className="text-sm font-bold text-slate-900">
                           {fb.candidateName}
                         </h3>
-                        <span className="text-xs text-slate-400">·</span>
+                        <span className="text-xs text-slate-500" aria-hidden="true">·</span>
                         <span className="text-xs font-medium text-slate-700">
                           {fb.jobTitle}
                         </span>

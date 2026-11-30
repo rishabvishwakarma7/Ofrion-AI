@@ -90,3 +90,52 @@ test('OfferIntegrity detects inflated CTC modification and recommends Manual rev
   assert.ok(ctcDiff);
   assert.equal(ctcDiff.severity, 'critical_mismatch');
 });
+
+test('OfferIntegrity flags duplicate offer submission and unverified external offer codes', () => {
+  const extracted = parseStructuredOfferText(canonicalText, 'duplicate-offer.txt');
+  const firstCase = runOfferIntegrityComparison({
+    caseId: 'case-orig',
+    submittedByUserId: 'user-hr-2',
+    submittedByName: 'Vikram Rao',
+    fileName: 'orig.txt',
+    rawBytesOrText: canonicalText,
+    extractedFields: extracted,
+    authoritativeOffers: [baseOffer],
+    existingCases: [],
+  });
+
+  const duplicateResult = runOfferIntegrityComparison({
+    caseId: 'case-dup',
+    submittedByUserId: 'user-hr-2',
+    submittedByName: 'Vikram Rao',
+    fileName: 'dup.txt',
+    rawBytesOrText: canonicalText,
+    extractedFields: extracted,
+    authoritativeOffers: [baseOffer],
+    existingCases: [firstCase],
+  });
+  assert.equal(duplicateResult.duplicateDetected, true);
+
+  const spoofText = [
+    'Offer ID: OFF-9999-FAKE-0001',
+    'Company: Unknown Shell Corp',
+    'Candidate: Aarav Mehta',
+    'Role: Principal Architect',
+    'Total CTC: INR 45,00,000',
+    'Fixed Salary: INR 40,00,000',
+  ].join('\n');
+  const spoofExtracted = parseStructuredOfferText(spoofText, 'spoof.txt');
+  const spoofResult = runOfferIntegrityComparison({
+    caseId: 'case-spoof',
+    submittedByUserId: 'user-hr-2',
+    submittedByName: 'Vikram Rao',
+    fileName: 'spoof.txt',
+    rawBytesOrText: spoofText,
+    extractedFields: spoofExtracted,
+    authoritativeOffers: [baseOffer],
+    existingCases: [],
+  });
+  assert.equal(spoofResult.hashMatched, false);
+  assert.notEqual(spoofResult.recommendedOutcome, 'Record-matched');
+});
+

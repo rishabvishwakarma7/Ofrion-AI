@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -17,6 +17,7 @@ import {
   formatUtcInTimeZone,
   SUPPORTED_TIMEZONES,
 } from '../../lib/jobManager';
+import { paginateItems } from '../../lib/uiHelpers';
 import type {
   ApplicationEvent,
   AppNotification,
@@ -30,6 +31,7 @@ import {
   ErrorState,
   InterviewStatusBadge,
 } from '../jobs/JobManagerPrimitives';
+import { ModalDialog, PaginationControls } from '../ui/AccessiblePrimitives';
 
 interface CandidateInterviewsViewProps {
   interviews: InterviewInvite[];
@@ -53,6 +55,15 @@ export const CandidateInterviewsView: React.FC<CandidateInterviewsViewProps> = (
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Dialog states for decline / reschedule
   const [dialogTarget, setDialogTarget] = useState<{
@@ -128,10 +139,25 @@ export const CandidateInterviewsView: React.FC<CandidateInterviewsViewProps> = (
     }
   };
 
-  const handleCopyMeetingRef = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
+  const handleCopyMeetingRef = async (id: string, text: string) => {
+    setError(null);
+    if (!navigator.clipboard?.writeText) {
+      setError('Clipboard copy is unavailable in this browser context; please copy the link manually.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedId((curr) => (curr === id ? null : curr));
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch {
+      setError('Unable to copy meeting link to clipboard; please copy it manually.');
+    }
   };
 
   const awaitingCount = interviews.filter(
@@ -460,76 +486,78 @@ export const CandidateInterviewsView: React.FC<CandidateInterviewsViewProps> = (
       )}
 
       {dialogTarget && dialogTarget.action === 'reschedule_requested' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reschedule-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+        <ModalDialog
+          open={true}
+          onClose={() => {
+            if (busyId !== dialogTarget.invite.interviewId) setDialogTarget(null);
+          }}
+          labelledBy="reschedule-dialog-title"
+          maxWidthClass="max-w-md"
+          backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          containerClassName="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
-            <div>
-              <h2 id="reschedule-dialog-title" className="text-base font-bold text-slate-900">
-                Request Interview Reschedule
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Share a brief reason and preferred availability for{' '}
-                <strong>{dialogTarget.invite.organizationName}</strong> HR review.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="resched-reason" className="block text-xs font-medium text-slate-700">
-                Reason for Reschedule *
-              </label>
-              <textarea
-                id="resched-reason"
-                rows={3}
-                value={dialogReason}
-                onChange={(e) => setDialogReason(e.target.value)}
-                placeholder="e.g., University lab exam conflict at the proposed slot..."
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
-            <div>
-              <label htmlFor="resched-slot" className="block text-xs font-medium text-slate-700">
-                Preferred Alternate Slot ({timeZone}, Optional)
-              </label>
-              <input
-                id="resched-slot"
-                type="text"
-                value={proposedSlot}
-                onChange={(e) => setProposedSlot(e.target.value)}
-                placeholder="e.g., Next Tuesday 3:00 PM – 5:00 PM IST"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDialogTarget(null)}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!dialogReason.trim() || busyId === dialogTarget.invite.interviewId}
-                onClick={() =>
-                  handleRespond(
-                    dialogTarget.invite,
-                    'reschedule_requested',
-                    dialogReason.trim(),
-                    proposedSlot.trim() || undefined
-                  )
-                }
-                className="rounded-lg bg-[#1e3a6e] px-4 py-2 text-xs font-medium text-white hover:bg-[#162d57] disabled:opacity-50 cursor-pointer"
-              >
-                {busyId === dialogTarget.invite.interviewId
-                  ? 'Sending...'
-                  : 'Submit Reschedule Request'}
-              </button>
-            </div>
+          <div>
+            <h2 id="reschedule-dialog-title" className="text-base font-bold text-slate-900">
+              Request Interview Reschedule
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Share a brief reason and preferred availability for{' '}
+              <strong>{dialogTarget.invite.organizationName}</strong> HR review.
+            </p>
           </div>
-        </div>
+          <div>
+            <label htmlFor="resched-reason" className="block text-xs font-medium text-slate-700">
+              Reason for Reschedule *
+            </label>
+            <textarea
+              id="resched-reason"
+              rows={3}
+              value={dialogReason}
+              onChange={(e) => setDialogReason(e.target.value)}
+              placeholder="e.g., University lab exam conflict at the proposed slot..."
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label htmlFor="resched-slot" className="block text-xs font-medium text-slate-700">
+              Preferred Alternate Slot ({timeZone}, Optional)
+            </label>
+            <input
+              id="resched-slot"
+              type="text"
+              value={proposedSlot}
+              onChange={(e) => setProposedSlot(e.target.value)}
+              placeholder="e.g., Next Tuesday 3:00 PM – 5:00 PM IST"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDialogTarget(null)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!dialogReason.trim() || busyId === dialogTarget.invite.interviewId}
+              onClick={() =>
+                handleRespond(
+                  dialogTarget.invite,
+                  'reschedule_requested',
+                  dialogReason.trim(),
+                  proposedSlot.trim() || undefined
+                )
+              }
+              className="rounded-lg bg-[#1e3a6e] px-4 py-2 text-xs font-medium text-white hover:bg-[#162d57] disabled:opacity-50 cursor-pointer"
+            >
+              {busyId === dialogTarget.invite.interviewId
+                ? 'Sending...'
+                : 'Submit Reschedule Request'}
+            </button>
+          </div>
+        </ModalDialog>
       )}
     </div>
   );
@@ -576,9 +604,11 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
   }, [notifications, categoryFilter]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const {
+    pageItems: paged,
+    safePage,
+    totalPages,
+  } = paginateItems(filtered, page, pageSize);
 
   const handleMarkRead = async (notificationId: string) => {
     setError(null);
@@ -716,31 +746,13 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
-          <span className="tabular-nums">
-            Page {safePage} of {totalPages}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium disabled:opacity-50 cursor-pointer"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium disabled:opacity-50 cursor-pointer"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
+      <PaginationControls
+        safePage={safePage}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        ariaLabel="Notifications pagination"
+        className="pt-1"
+      />
     </div>
   );
 };

@@ -72,7 +72,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
             onSubmit={handleCommand}
             className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 p-1.5 max-w-xl"
           >
-            <Search className="h-4 w-4 text-slate-400 ml-2 shrink-0" aria-hidden="true" />
+            <Search className="h-4 w-4 text-slate-500 ml-2 shrink-0" aria-hidden="true" />
             <label htmlFor="role-hero-command" className="sr-only">
               Quick command or jump to workspace section
             </label>
@@ -82,7 +82,7 @@ export const RoleHeroBanner: React.FC<RoleHeroBannerProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={commandPlaceholder}
-              className="flex-1 bg-transparent px-2 py-1 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none min-w-0"
+              className="flex-1 bg-transparent px-2 py-1 text-xs sm:text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none min-w-0"
             />
             <button
               type="submit"

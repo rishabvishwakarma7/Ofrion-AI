@@ -606,7 +606,7 @@ export const PlatformAdminPortal: React.FC<PlatformAdminPortalProps> = ({
                     <p className="font-mono text-[10px] text-slate-500 truncate">
                       Hash: {block.blockHash.slice(0, 22)}…
                     </p>
-                    <p className="font-mono text-[10px] text-slate-400 truncate">
+                    <p className="font-mono text-[10px] text-slate-500 truncate">
                       Prev: {block.previousHash.slice(0, 22)}…
                     </p>
                   </div>

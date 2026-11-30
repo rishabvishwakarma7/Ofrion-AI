@@ -69,7 +69,10 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
     setLabel(active.label);
     setTemplateId(active.templateId);
     setTargetRole(active.targetRole);
-    setData(JSON.parse(JSON.stringify(active.data)) as ResumeData);
+    setData(structuredClone(active.data));
+    setStatusMessage(null);
+    setErrorMessage(null);
+    setAiSuggestion(null);
   }, [active?.id]);
 
   const handleSave = async (asNewVersion = false) => {
@@ -102,23 +105,36 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
   const handleImportTextFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const MAX_RESUME_IMPORT_BYTES = 5 * 1024 * 1024;
     try {
-      const parsed = JSON.parse(text) as Partial<ResumeData>;
-      if (parsed.fullName) {
-        setData((prev) => ({ ...prev, ...parsed }));
-        setStatusMessage(`Imported structured resume from ${file.name}.`);
+      if (file.size > MAX_RESUME_IMPORT_BYTES) {
+        setErrorMessage('Imported resume file exceeds the 5 MB limit.');
         return;
       }
-    } catch {
-      // Plain text import fallback into summary/notes
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text) as Partial<ResumeData>;
+        if (parsed.fullName) {
+          setData((prev) => ({ ...prev, ...parsed }));
+          setStatusMessage(`Imported structured resume from ${file.name}.`);
+          return;
+        }
+      } catch {
+        // Plain text import fallback into summary/notes
+      }
+      const lines = text.split(/\r?\n/).filter((l) => l.trim());
+      setData((prev) => ({
+        ...prev,
+        summary: lines.slice(0, 4).join(' ').slice(0, 500),
+      }));
+      setStatusMessage(`Parsed text excerpt from ${file.name} into summary for review.`);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to read resume file.');
+    } finally {
+      e.target.value = '';
     }
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    setData((prev) => ({
-      ...prev,
-      summary: lines.slice(0, 4).join(' ').slice(0, 500),
-    }));
-    setStatusMessage(`Parsed text excerpt from ${file.name} into summary for review.`);
   };
 
   const handleEnhanceBullet = async (expId: string, bulletIndex: number, bullet: string) => {
@@ -289,7 +305,10 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
       </div>
 
       {statusMessage && (
-        <p className="no-print rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+        <p
+          role="status"
+          className="no-print rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+        >
           {statusMessage}
         </p>
       )}
@@ -499,7 +518,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                         skills: prev.skills.filter((s) => s !== skill),
                       }))
                     }
-                    className="text-slate-400 hover:text-red-600 cursor-pointer"
+                    className="text-slate-500 hover:text-red-600 cursor-pointer"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -583,7 +602,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                           experience: data.experience.filter((item) => item.id !== exp.id),
                         })
                       }
-                      className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-red-600 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -660,6 +679,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
               <div key={edu.id} className="grid grid-cols-1 gap-2 sm:grid-cols-2 border-t border-slate-100 pt-3">
                 <input
                   type="text"
+                  aria-label={`Education ${idx + 1} Institution`}
                   placeholder="Institution"
                   value={edu.institution}
                   onChange={(e) => {
@@ -671,6 +691,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                 />
                 <input
                   type="text"
+                  aria-label={`Education ${idx + 1} Degree`}
                   placeholder="Degree"
                   value={edu.degree}
                   onChange={(e) => {
@@ -682,6 +703,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                 />
                 <input
                   type="text"
+                  aria-label={`Education ${idx + 1} Years`}
                   placeholder="Years (e.g. 2018 – 2022)"
                   value={edu.year}
                   onChange={(e) => {
@@ -693,6 +715,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                 />
                 <input
                   type="text"
+                  aria-label={`Education ${idx + 1} CGPA or Percentage`}
                   placeholder="CGPA / Percentage"
                   value={edu.score}
                   onChange={(e) => {
@@ -710,6 +733,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
                     type="text"
+                    aria-label={`Project ${idx + 1} Name`}
                     placeholder="Project Name"
                     value={proj.name}
                     onChange={(e) => {
@@ -721,6 +745,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                   />
                   <input
                     type="text"
+                    aria-label={`Project ${idx + 1} Tech Stack`}
                     placeholder="Tech Stack"
                     value={proj.techStack}
                     onChange={(e) => {
@@ -733,6 +758,7 @@ export const CareerStudio: React.FC<CareerStudioProps> = ({ resumes, onResumeSav
                 </div>
                 <textarea
                   rows={2}
+                  aria-label={`Project ${idx + 1} Architecture and Outcome Summary`}
                   placeholder="Concise architecture & outcome summary"
                   value={proj.summary}
                   onChange={(e) => {

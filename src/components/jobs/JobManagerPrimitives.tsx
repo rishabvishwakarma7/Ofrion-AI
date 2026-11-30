@@ -20,6 +20,7 @@ import type {
   InterviewStatus,
   PublicJobProjection,
 } from '../../types/offertrust';
+import { ModalDialog } from '../ui/AccessiblePrimitives';
 
 export const CompanyBadge: React.FC<{
   name: string;
@@ -215,20 +216,20 @@ export const JobCard: React.FC<{
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
         <span className="inline-flex items-center gap-1">
-          <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <MapPin className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           {job.location} · {job.workplaceType || 'Hybrid'}
         </span>
         <span className="inline-flex items-center gap-1 tabular-nums">
-          <Briefcase className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <Briefcase className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           {job.employmentType} · {job.experienceMinYears}
           {job.experienceMaxYears ? `–${job.experienceMaxYears}` : '+'} yrs
         </span>
         <span className="inline-flex items-center gap-1 tabular-nums">
-          <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           Posted {posted}
         </span>
         <span className="inline-flex items-center gap-1 tabular-nums">
-          <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <Clock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           Deadline {deadline}
         </span>
       </div>
@@ -368,66 +369,65 @@ export const ConfirmationDialog: React.FC<{
   onCancel,
   onConfirm,
 }) => {
-  if (!open) return null;
   const disabled = busy || (reasonRequired && !reasonValue.trim());
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+    <ModalDialog
+      open={open}
+      onClose={busy ? () => {} : onCancel}
+      labelledBy="confirm-dialog-title"
+      maxWidthClass="max-w-md"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+      containerClassName="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
-        <div className="space-y-1.5">
-          <h2 id="confirm-dialog-title" className="text-base font-bold text-slate-900">
-            {title}
-          </h2>
-          <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
-        </div>
-
-        {reasonLabel && onReasonChange && (
-          <div>
-            <label
-              htmlFor="confirm-dialog-reason"
-              className="block text-xs font-medium text-slate-700"
-            >
-              {reasonLabel} {reasonRequired ? '*' : '(Optional)'}
-            </label>
-            <textarea
-              id="confirm-dialog-reason"
-              rows={3}
-              value={reasonValue}
-              onChange={(e) => onReasonChange(e.target.value)}
-              placeholder="Provide a brief explanation..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-[#1e3a6e] focus:outline-none"
-            />
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={disabled}
-            className={`rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer ${
-              confirmTone === 'danger'
-                ? 'bg-rose-700 hover:bg-rose-800'
-                : 'bg-[#1e3a6e] hover:bg-[#162d57]'
-            }`}
-          >
-            {busy ? 'Processing...' : confirmLabel}
-          </button>
-        </div>
+      <div className="space-y-1.5">
+        <h2 id="confirm-dialog-title" className="text-base font-bold text-slate-900">
+          {title}
+        </h2>
+        <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
       </div>
-    </div>
+
+      {reasonLabel && onReasonChange && (
+        <div>
+          <label
+            htmlFor="confirm-dialog-reason"
+            className="block text-xs font-medium text-slate-700"
+          >
+            {reasonLabel} {reasonRequired ? '*' : '(Optional)'}
+          </label>
+          <textarea
+            id="confirm-dialog-reason"
+            rows={3}
+            value={reasonValue}
+            onChange={(e) => onReasonChange(e.target.value)}
+            placeholder="Provide a brief explanation..."
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-[#1e3a6e] focus:outline-none"
+          />
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={disabled}
+          className={`rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer ${
+            confirmTone === 'danger'
+              ? 'bg-rose-700 hover:bg-rose-800'
+              : 'bg-[#1e3a6e] hover:bg-[#162d57]'
+          }`}
+        >
+          {busy ? 'Processing...' : confirmLabel}
+        </button>
+      </div>
+    </ModalDialog>
   );
 };

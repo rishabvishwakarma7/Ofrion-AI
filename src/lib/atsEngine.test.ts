@@ -82,3 +82,35 @@ test('ATS analyzer flags missing required skills transparently', () => {
   assert.ok(report.compatibilityScore < 55);
   assert.ok(report.recommendations.some((r) => r.priority === 'High'));
 });
+
+test('ATS analyzer handles empty resume sections safely without NaN and clamps scores to 0..100', () => {
+  const emptyResume: ResumeData = {
+    fullName: 'New Graduate',
+    email: 'grad@example.in',
+    phone: '',
+    location: '',
+    headline: '',
+    summary: '',
+    skills: [],
+    experience: [],
+    internships: [],
+    education: [],
+    projects: [],
+    certifications: [],
+    achievements: [],
+  };
+
+  const report = runDeterministicAtsAnalysis({
+    resume: emptyResume,
+    resumeVersionId: 'rv-empty',
+    resumeLabel: 'Blank Draft',
+    candidateId: 'cand-empty',
+    targetJobTitle: 'Software Engineer',
+    jobDescription: 'Looking for someone with TypeScript, React, SQL, and Docker experience.',
+  });
+
+  assert.ok(Number.isFinite(report.compatibilityScore));
+  assert.ok(report.compatibilityScore >= 0 && report.compatibilityScore <= 100);
+  assert.ok(report.recommendations.length >= 1);
+});
+
